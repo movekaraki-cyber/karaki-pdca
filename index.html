@@ -21,7 +21,8 @@
     .then(function(r){ if (!r.ok) throw 0; return r.text(); })
     .then(function(h){
       if (h.indexOf('<html') < 0) throw 0;
-      h = h.replace('<head>', '<head><script>window.PDCA_LOADER=1<\/script>');
+      var tags = '<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="辛木PDCA"><meta name="theme-color" content="#09213e">';
+      h = h.replace('<head>', '<head><script>window.PDCA_LOADER=1<\/script>' + tags); // 差し替えた後もアイコンとアプリ名が残るように
       document.open(); document.write(h); document.close();
     })
     .catch(function(){
