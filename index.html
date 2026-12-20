@@ -2,17 +2,22 @@
 <html lang="ja"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>辛木エリア PDCA</title>
+<title>MOVE BOARD｜辛木エリア</title>
+<meta name="description" content="辛木エリアの目標・週のふり返り・連絡をスマホで。MOVE ACTION">
+<meta property="og:title" content="MOVE BOARD｜辛木エリア">
+<meta property="og:description" content="目標・週のふり返り・連絡をスマホで。ホーム画面に追加するとアプリのように使えます。">
+<meta property="og:image" content="https://movekaraki-cyber.github.io/karaki-pdca/apple-touch-icon.png">
+<meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="辛木PDCA">
+<meta name="apple-mobile-web-app-title" content="MOVE BOARD">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#09213e">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#09213e,#0f3a55 60%,#006960);color:#fff;font:15px/1.6 -apple-system,"Hiragino Sans",sans-serif;text-align:center}img{width:96px;border-radius:22px}p{margin:10px 20px}button{margin-top:10px;font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 20px;background:#85f3d7;color:#082845}</style>
-</head><body><div id="m"><img src="apple-touch-icon.png" alt=""><p>辛木エリア PDCA を読み込み中…</p></div>
+</head><body><div id="m"><img src="apple-touch-icon.png" alt=""><p>MOVE BOARD を読み込み中…</p></div>
 <script>
 // 画面はGoogle（Apps Script）から読み込み、データのやり取りもログイン情報を使わずに直接行う（PINで守られる）
 (function(){
@@ -21,7 +26,7 @@
     .then(function(r){ if (!r.ok) throw 0; return r.text(); })
     .then(function(h){
       if (h.indexOf('<html') < 0) throw 0;
-      var tags = '<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="辛木PDCA"><meta name="theme-color" content="#09213e">';
+      var tags = '<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MOVE BOARD"><meta name="theme-color" content="#09213e">';
       h = h.replace('<head>', '<head><script>window.PDCA_LOADER=1<\/script>' + tags); // 差し替えた後もアイコンとアプリ名が残るように
       document.open(); document.write(h); document.close();
     })
