@@ -157,13 +157,14 @@ function party(n) {
 function face(n, c) { var f = D.faces && D.faces[n.replace(/\s/g, '')]; return f ? '<img class="fc ' + (c || '') + '" src="data:image/webp;base64,' + f + '" alt="">' : '<span class="fc nf ' + (c || '') + '" aria-hidden="true">' + esc(n.slice(0, 1)) + '</span>'; }
 var PK = { real: '実売上', total: '総売上', visit: '来院数', grow: '伸び率' };
 function pv(k, v) { return k === 'grow' ? '+' + (v * 100).toFixed(1) + '%' : k === 'visit' ? v.toLocaleString() + '人' : (v / 1e4).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万円'; }
+function pdef() { var P = D.people || [], i = 0; while (i < P.length && (P[i].w || /〜/.test(P[i].t))) i++; return i < P.length ? i : 0; }
 function peopleView(h, my, full) {
   var P = D.people || []; if (!P.length) { h.innerHTML = '<p class="empty">個人の数字はまだありません。</p>'; return; }
-  if (!P[V.pp]) V.pp = 0; var p = P[V.pp]; if (!p.r[V.pk]) V.pk = 'real'; V.pn = V.pn || 0;
+  if (V.pp === undefined || !P[V.pp]) V.pp = pdef(); var p = P[V.pp]; if (!p.r[V.pk]) V.pk = 'real'; V.pn = V.pn || 0;
   var a = p.r[V.pk].filter(function (x) { return !V.pn || x[3]; }); if (V.pn) { a = a.map(function (x) { return x.slice(); }); a.forEach(function (x, i) { x[0] = i && a[i - 1][4] === x[4] ? a[i - 1][0] : i + 1; }); } else if (!full) a = a.filter(function (x) { return x[0] <= 30; });
   if (full && V.pq) a = a.filter(function (x) { return (x[1] + x[2]).replace(/\s/g, '').indexOf(V.pq.replace(/\s/g, '')) >= 0; });
   var B = function (k, v, t, on) { return '<button data-' + k + '="' + v + '" aria-pressed="' + on + '">' + t + '</button>'; };
-  var o = '<div class="sec"><div class="sech"><h2>個人ランキング</h2><p>' + (V.pk === 'grow' ? '前の3か月と比べて、実売上がどれだけ伸びたか。' : '') + (full ? '全員分を表示しています（全スタッフ用は上位30名と新人の上位10名だけ）。' : '各部門の上位' + (V.pn ? '10' : '30') + '名です。') + '</p></div><div class="seg">' + P.map(function (x, i) { return B('pp', i, x.t, i === V.pp); }).join('') + '</div><div class="seg" style="margin:8px 0 12px">' + Object.keys(PK).filter(function (k) { return p.r[k]; }).map(function (k) { return B('pk', k, PK[k], k === V.pk); }).join('') + B('pn', V.pn ? 0 : 1, '新人だけ', !!V.pn) + '</div>';
+  var o = '<div class="sec"><div class="sech"><h2>個人ランキング</h2><p>' + (V.pk === 'grow' ? '前の3か月と比べて、実売上がどれだけ伸びたか。' : '') + (full ? '全員分を表示しています（全スタッフ用は上位30名と新人の上位10名だけ）。' : '各部門の上位' + (V.pn ? '10' : '30') + '名です。') + (p.w ? '<br>' + esc(p.w) : '') + '</p></div><div class="seg">' + P.map(function (x, i) { return B('pp', i, x.t, i === V.pp); }).join('') + '</div><div class="seg" style="margin:8px 0 12px">' + Object.keys(PK).filter(function (k) { return p.r[k]; }).map(function (k) { return B('pk', k, PK[k], k === V.pk); }).join('') + B('pn', V.pn ? 0 : 1, '新人だけ', !!V.pn) + '</div>';
   if (full) o += '<label style="max-width:320px;margin-bottom:12px">名前・店舗でさがす<input id="pq" value="' + esc(V.pq || '') + '"></label>';
   var T = V.pq ? [] : a.slice(0, 3);
   if (T.length === 3) o += '<div class="pod">' + [1, 0, 2].map(function (i) { var x = T[i]; return '<div class="p' + (i + 1) + '">' + face(x[1], 'l') + '<b>' + esc(x[1]) + '</b><span class="sub">' + esc(x[2]) + '</span><div class="st"><strong class="n">' + x[0] + '</strong><span class="n">' + pv(V.pk, x[4]) + '</span></div></div>'; }).join('') + '</div>';
@@ -281,7 +282,7 @@ function vHome(h) {
   if (tot.length) top = tot.slice(0, 10).map(function (q) { return [q.r, q.n, q.p + '点']; });
   else { var B = D.stores.filter(function (q) { return q.on && has(q.avg[0]) && q.kind !== '新店'; }).sort(function (a, b) { return b.avg[0] - a.avg[0]; }).slice(0, 10); top = B.map(function (q, j) { return [j + 1, q.n, fmt(0, q.avg[0])]; }); }
   o += '<div class="sec"><div class="sech"><h2>' + (tot.length ? '総合順位 トップ10' : '開幕前の生産性 トップ10') + '</h2><button class="go" data-go="rank">順位をすべて見る</button></div><div class="strip" tabindex="0" aria-label="上位10店">' + top.map(function (q) { return '<div class="' + (q[1] === ME ? 'me' : '') + '"><small class="n">' + q[0] + '位</small><b>' + esc(q[1]) + '</b><strong class="n">' + esc(q[2]) + '</strong></div>'; }).join('') + '</div></div>';
-  var pp = (D.people || [])[0], p3 = pp && pp.r.real.slice(0, 3);
+  var pp = (D.people || [])[pdef()], p3 = pp && pp.r.real.slice(0, 3);
   if (p3 && p3.length) o += '<div class="sec"><div class="sech"><h2>個人の実売上 トップ3</h2><button class="go" data-go="ppl">個人ランキングを見る</button></div><div class="strip">' + p3.map(function (x) { return '<div class="' + (x[2] === ME ? 'me' : '') + '"><small>' + x[0] + '位　' + esc(x[2]) + '</small><b>' + esc(x[1]) + '</b><strong class="n">' + pv('real', x[4]) + '</strong></div>'; }).join('') + '</div><p class="sub">' + esc(pp.t) + 'の合計</p></div>';
   o += '<div class="sec"><button class="card bx" data-go="ask">' + chr('think') + '<span><b>わからないこと、ある？</b><br><span class="sub">相談箱から運営に聞けます。名前は書かなくてもOK。</span></span></button></div>';
   if (D.notices.length) o += '<div class="sec"><div class="sech"><h2>お知らせ</h2><button class="go" data-go="news">すべて見る</button></div>' + noticeList(D.notices.slice(0, 1)) + '</div>';
