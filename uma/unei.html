@@ -76,6 +76,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-size:13px;color
 .kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kp div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}.kp span{display:block;font-size:14px;color:var(--sub)}.kp strong{font-size:34px;line-height:1.2;margin-right:3px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 20px}.bt{font-size:14px;min-width:980px}.bt td{white-space:nowrap;padding:8px}.na{color:#9a2f2a;background:#fcf1f0}.off{opacity:.6}
 @media(max-width:760px){.kp{grid-template-columns:1fr 1fr}}
+
+.nx{margin-bottom:28px;display:grid;gap:8px;justify-items:start}.nx h2{font-size:clamp(20px,4.6vw,26px);line-height:1.35}.mt .no{width:36px;font-size:20px;font-weight:800;vertical-align:top}.mt .tm{white-space:nowrap;vertical-align:top}.cr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}.cr article{display:grid;gap:8px;align-content:start}.cr h3{font-size:17px}
+@media(max-width:640px){.stk tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.stk tr:last-child{border:0}.stk td{display:block;width:auto!important;border:0;padding:0}.stk td+td{margin-top:8px}}
 </style></head><body>
 <div id="gate"></div>
 <div id="app" hidden><div class="app"><nav class="side" id="side" aria-label="メニュー"></nav><div><header class="tb" id="hd"></header><main id="main"></main></div></div><nav class="bot" id="bot" aria-label="メニュー"></nav></div>
@@ -181,7 +184,7 @@ function noticeList(a, tag) { return a.length ? a.map(function (x) { return '<di
 function say(t) { var e = document.createElement('div'); e.className = 'msg'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2600); }
 function mem(k, v) { try { if (v === undefined) return localStorage.getItem('ub_' + k); if (v === null) localStorage.removeItem('ub_' + k); else localStorage.setItem('ub_' + k, v); } catch (e) { } return null; }
 function days(s) { var p = String(s).split(/[\/-]/), t = new Date(); return Math.round((new Date(+p[0], p[1] - 1, +p[2]) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
-var IC = { home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>', rank: '<path d="M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10"/>', mine: '<path d="M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6"/>', rule: '<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 11h6M9.5 15h6"/>', news: '<path d="M4 10v5h3l7 4V6l-7 4z"/><path d="M17.5 9.5a4 4 0 0 1 0 6"/>', now: '<path d="M4 13a8 8 0 1 1 16 0"/><path d="M12 13l4-4M4 18h16"/>', base: '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>', ppl: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.5A6 6 0 0 1 21 20"/>', ask: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>', prep: '<path d="M5 7l2 2 3-4M5 16l2 2 3-4M13 7h7M13 16h7"/>' };
+var IC = { home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>', rank: '<path d="M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10"/>', mine: '<path d="M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6"/>', rule: '<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 11h6M9.5 15h6"/>', news: '<path d="M4 10v5h3l7 4V6l-7 4z"/><path d="M17.5 9.5a4 4 0 0 1 0 6"/>', mtg: '<path d="M5 6h14v13H5zM5 10h14M9 3.5v4M15 3.5v4"/>', now: '<path d="M4 13a8 8 0 1 1 16 0"/><path d="M12 13l4-4M4 18h16"/>', base: '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>', ppl: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.5A6 6 0 0 1 21 20"/>', ask: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>', prep: '<path d="M5 7l2 2 3-4M5 16l2 2 3-4M13 7h7M13 16h7"/>' };
 function head(t) {
   var c = '', d = days(D.meta.start), e = days(D.meta.end);
   if (d > 0) c = '開幕まで<strong class="n">' + d + '</strong>日'; else if (e >= 0) c = '残り<strong class="n">' + (e + 1) + '</strong>日'; else if (D.meta.day && days(D.meta.day) >= 0) c = '表彰式まで<strong class="n">' + days(D.meta.day) + '</strong>日';
@@ -232,12 +235,12 @@ function reload(tell) { SEEN = Date.now(); return LOAD().then(function (d) { AT 
 function hist(t) { try { history.pushState({ t: t }, '', '#' + t); } catch (e) { } }
 addEventListener('popstate', function (e) { if (D) show(e.state && e.state.t || 'top'); });
 var TAB = location.hash.slice(1) || 'now';
-function boot(d) { D = d; show(TAB); }
-var NAV = [['now', '状況'], ['rank', '順位'], ['ppl', '個人'], ['ask', '相談'], ['prep', '準備'], ['news', 'お知らせ'], ['base', '基準値', 1]];
+function boot(d) { D = d; D.todo = D.mtg.todo; D.ideas = D.mtg.ideas; show(TAB); }
+var NAV = [['now', '状況'], ['mtg', '会議'], ['rank', '順位'], ['ppl', '個人'], ['ask', '相談'], ['prep', '準備'], ['news', 'お知らせ'], ['base', '基準値', 1]];
 function show(t) {
   if (!NAV.some(function (x) { return x[0] === t; })) t = 'now';
   TAB = t; var nb = D.box.filter(function (x) { return x.st === '未対応'; }).length; NAV.forEach(function (x) { if (x[0] === 'ask') x[1] = '相談' + (nb ? '(' + nb + ')' : ''); }); NAV.forEach(function (x) { if (x[0] === t) head(t === 'now' ? 'UMA BOARD 運営' : x[1]); }); tabs(NAV, t, show, '運営用');
-  var m = $('main'); m.innerHTML = '<div id="v"></div>'; ({ now: vNow, rank: vRank, ppl: function (h) { peopleView(h, '', true); }, ask: vBox, base: vBase, prep: vPrep, news: vNews })[t]($('v'));
+  var m = $('main'); m.innerHTML = '<div id="v"></div>'; ({ now: vNow, mtg: vMtg, rank: vRank, ppl: function (h) { peopleView(h, '', true); }, ask: vBox, base: vBase, prep: vPrep, news: vNews })[t]($('v'));
 }
 function due(s) { if (!s) return ''; var d = days(s); return '<span class="tag' + (d < 0 ? ' b' : d <= 7 ? ' w' : '') + '">' + (d < 0 ? -d + '日超過' : d === 0 ? '今日' : 'あと' + d + '日') + '</span>'; }
 function sel(kind, row, v, opts) { return '<select data-k="' + kind + '" data-r="' + row + '" aria-label="状態" style="min-width:104px">' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; }
@@ -268,6 +271,25 @@ function vNow(h) {
 function odd() {
   var o = []; months().forEach(function (m) { var S = D.months[m].s; for (var n in S) S[n].a.forEach(function (v, i) { if (!has(v)) return; var it = D.rules.items[i], b = (store(n) || { best: [] }).best[i]; if (v < 0 || (it.u === '%' && v > 1) || (it.s > 0 && it.u !== '%' && b >= 10 && v > b * 3)) o.push(m + '月　' + n + '　' + it.n + '　' + fmt(i, v) + (b ? '（過去最高 ' + fmt(i, b) + '）' : '')); }); });
   return o.length ? '<div class="odd"><b>打ち間違いかもしれない数字が' + o.length + '件あります</b>' + o.slice(0, 10).map(function (x) { return '<br>' + esc(x); }).join('') + '</div>' : '';
+}
+function vMtg(h) {
+  var M = D.mtg, who = [], left = function (a) { return a.filter(function (x) { return x.st !== '完了'; }).length; }; V.w = V.w || ''; V.v = V.v || '25回';
+  M.todo.forEach(function (x) { x.who.split('・').forEach(function (w) { if (who.indexOf(w) < 0) who.push(w); }); });
+  if (V.w && who.indexOf(V.w) < 0) V.w = '';
+  var T = M.todo.filter(function (x) { return !V.w || x.who.split('・').indexOf(V.w) >= 0 || /^(全員|マネージャー全員)$/.test(x.who); }), tag = function (s) { return '<span class="tag ' + (/決定|実績/.test(s) ? 'g' : /未決|高/.test(s) ? 'w' : '') + '">' + esc(s) + '</span>'; };
+  h.innerHTML = '<section class="card nx"><p class="sub">次回の会議</p><h2>' + esc(M.when) + '</h2><p><b>ゴール</b>　' + esc(M.goal) + '</p>' + (M.note ? '<p class="sub">' + esc(M.note) + '</p>' : '') + '<button class="btn" id="cp">LINE用にコピー</button></section>' +
+    '<div class="sec"><div class="sech"><h2>議題</h2><p>この順番で話すと、決めたいことが時間内に収まります。</p></div><div class="card"><table class="mt"><tbody>' + M.agenda.map(function (x) { return '<tr><td class="no n">' + esc(x.no) + '</td><td><b>' + esc(x.t) + '</b><br>' + esc(x.b).replace(/　(?=[②-⑨])/g, '<br>') + '<br><span class="sub">' + esc([x.who, x.src].filter(Boolean).join('　／　')) + '</span></td><td class="r n tm">' + esc(x.due) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
+    '<div class="sec"><div class="sech"><h2>それまでに考えてくること</h2><p>残り' + left(T) + '件</p></div><label style="max-width:260px;margin-bottom:12px">担当<select id="tw"><option value="">全員分を見る</option>' + who.filter(function (w) { return !/全員/.test(w); }).map(function (w) { return '<option' + (w === V.w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select></label><div class="card"><table class="stk"><tbody>' + T.map(function (x) { return '<tr><td><span class="tag">' + esc(x.who) + '</span> <span class="sub n">' + esc(x.due) + 'まで</span><br><b>' + esc(x.t) + '</b><br>' + esc(x.b) + '<br><span class="sub">' + esc(x.src) + '</span></td><td style="width:130px">' + sel('todo', x.row, x.st, ['未着手', '進行中', '完了']) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
+    '<div class="sec"><div class="sech"><h2>部門ごとの採点基準</h2><p>' + (V.v === '25回' ? '12/8の院長会議資料と、会議で決まったことをまとめました。「未決」は次回決めたいところです。' : '前回、実際に使った基準です。25回の基準を決めるときの参考に。') + '</p><div class="seg">' + ['25回', '24回'].map(function (v) { return '<button data-v="' + v + '" aria-pressed="' + (v === V.v) + '">' + (v === '25回' ? '今回（25回）' : '前回（24回）') + '</button>'; }).join('') + '</div></div><div class="cr">' + M.crit.filter(function (x) { return x.v === V.v; }).map(function (x) { return '<article class="card"><h3>' + esc(x.t) + ' ' + tag(x.st) + '</h3><p class="sub">' + esc(x.to) + '</p><p><b>評価するもの</b><br>' + esc(x.what) + '</p><p><b>点の付け方</b><br>' + esc(x.how) + '</p><p class="sub">' + esc(x.src) + '</p></article>'; }).join('') + '</div></div>' +
+    '<div class="sec"><div class="sech"><h2>もっと盛り上げるための提案</h2><p>まだ決定ではありません。採用するかは会議で決めてください。</p></div><div class="card"><table class="stk"><tbody>' + M.ideas.map(function (x) { return '<tr><td><b>' + esc(x.t) + '</b> ' + (x.pr === '高' ? tag('優先度 高') : '') + '<br>' + esc(x.why) + '<br><b>最初の一歩</b>　' + esc(x.how) + '<br><span class="sub">' + esc(x.due + '　／　' + x.src) + '</span></td><td style="width:130px">' + sel('ideas', x.row, x.st, ['提案', '採用', '保留', '見送り']) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  onSel(h); var sv = h.onchange; h.onchange = function (e) { if (e.target.id === 'tw') { V.w = e.target.value; vMtg(h); $('tw').focus(); } else sv(e); };
+  h.onclick = function (e) { var b = e.target.closest('[data-v]'); if (b) { V.v = b.dataset.v; vMtg(h); } };
+  $('cp').onclick = function () {
+    var g = {}, o = '【UMA 次回会議】\n' + M.when + '\nゴール：' + M.goal + '\n\n■ 議題\n' + M.agenda.map(function (x) { return x.no + '. ' + x.t + '（' + x.due + '）'; }).join('\n') + '\n\n■ それまでに考えてくること';
+    M.todo.filter(function (x) { return x.st !== '完了'; }).forEach(function (x) { (g[x.who] = g[x.who] || []).push('・' + x.t + '：' + x.b); }); for (var k in g) o += '\n\n＜' + k + '＞\n' + g[k].join('\n');
+    var ng = function () { var a = document.createElement('textarea'); a.value = o; a.readOnly = true; a.setAttribute('aria-label', 'LINE用の文章'); $('cp').replaceWith(a); a.style.minHeight = '220px'; a.select(); say('この文章を選んでコピーしてください'); };
+    try { navigator.clipboard.writeText(o).then(function () { say('コピーしました。LINEに貼り付けてください'); }).catch(ng); } catch (e) { ng(); }
+  };
 }
 function vBox(h) {
   V.bx = V.bx || '未対応'; var S = ['未対応', '対応中', '回答済'], a = D.box.filter(function (x) { return x.st === V.bx; });
