@@ -274,7 +274,7 @@ function talk(box, lines) {
 }
 function call(fn) {
   var a = [].slice.call(arguments, 1);
-  return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: a, by: OPS || undefined, bp: OPN || undefined }) }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) { var e = new Error(String(r.err).replace(/^.*Error: /, '')); e.srv = 1; throw e; } return r.res; });
+  return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: a }) }).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) { var e = new Error(String(r.err).replace(/^.*Error: /, '')); e.srv = 1; throw e; } return r.res; });
 }
 function again(fn, a) {
   var n = 0; return (function go() { return call.apply(null, [fn].concat(a)).catch(function (e) { if ((e.srv && !/同時|Lock|時間|timed/i.test(e.message)) || ++n > 4) throw e; return new Promise(function (ok) { setTimeout(ok, 1200 * n + Math.random() * 2500 * n); }).then(go); }); })();
@@ -285,18 +285,17 @@ function wait(on) {
   setTimeout(function () { var p = e.querySelector('p'); if (p) p.textContent = '混み合っているようです。このまま少しお待ちください…'; }, 9000);
 }
 function login(title, fn, key, start) {
-  var ask = fn === 'getAdmin';
   function form(m) {
     $('app').hidden = true; $('gate').hidden = false;
-    $('gate').innerHTML = '<div class="login"><div class="top"><img class="l" src="' + LOGO + '" alt="UMA 25">' + spr('wave', '150px') + '</div><form><h1 style="font-size:20px">' + title + '</h1><label>合言葉<input id="pw" type="password" autocomplete="current-password" autocapitalize="none" required></label>' + (ask ? '<label>あなたの名前<input id="by" maxlength="20" autocomplete="name" required value="' + esc(mem('by') || '') + '"></label><label>自分の4けたの番号<input id="bp" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label><p class="sub">はじめての人は、メンバーに名前を足してもらってから、ここで好きな番号を決めます。名前と操作は記録に残ります。</p>' : '') + '<p class="err" role="alert">' + esc(m || '') + '</p><button class="btn pri">開く</button></form></div>';
-    $('gate').querySelector('form').onsubmit = function (e) { e.preventDefault(); this.querySelector('button').disabled = true; if (ask) { OPS = $('by').value.trim(); OPN = $('bp').value; mem('by', OPS); } go($('pw').value.trim()); };
+    $('gate').innerHTML = '<div class="login"><div class="top"><img class="l" src="' + LOGO + '" alt="UMA 25">' + spr('wave', '150px') + '</div><form><h1 style="font-size:20px">' + title + '</h1><label>合言葉<input id="pw" type="password" autocomplete="current-password" autocapitalize="none" required></label><p class="err" role="alert">' + esc(m || '') + '</p><button class="btn pri">開く</button></form></div>';
+    $('gate').querySelector('form').onsubmit = function (e) { e.preventDefault(); this.querySelector('button').disabled = true; go($('pw').value.trim()); };
   }
   LOAD = function () { return again(fn, [CODE]); };
-  function go(p) { wait(1); again(fn, [p]).then(function (d) { wait(0); CODE = p; AT = new Date(); if (AUTOIN && !LMS) LMS = performance.now(); if (key) mem(key, p); $('gate').hidden = true; $('app').hidden = false; start(d); }).catch(function (e) { wait(0); var m = String(e.message || e); if (key && /合言葉|カード/.test(m)) mem(key, null); form((/合言葉|カード|止めています|番号|メンバー/.test(m) ? m : '混み合っているか、通信できません。少し待って、もう一度押してください。').replace(/^.*Error: /, '')); }); }
+  function go(p) { wait(1); again(fn, [p]).then(function (d) { wait(0); CODE = p; AT = new Date(); if (AUTOIN && !LMS) LMS = performance.now(); if (key) mem(key, p); $('gate').hidden = true; $('app').hidden = false; start(d); }).catch(function (e) { wait(0); var m = String(e.message || e); if (key && /合言葉|カード/.test(m)) mem(key, null); form((/合言葉|カード|止めています/.test(m) ? m : '混み合っているか、通信できません。少し待って、もう一度押してください。').replace(/^.*Error: /, '')); }); }
   var s = key && mem(key); if (s) { AUTOIN = 1; go(s); } else form();
 }
 var AUTOIN = 0, LMS = 0;
-var OPS = '', OPN = '', AT = new Date(), CODE = '', LOAD = null, SEEN = Date.now();
+var AT = new Date(), CODE = '', LOAD = null, SEEN = Date.now();
 document.addEventListener('visibilitychange', fresh);
 function fresh() {
   if (document.hidden || !LOAD || !CODE || Date.now() - SEEN < 3e5 || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return;
@@ -410,7 +409,7 @@ function vPpl(h) {
 function sent() { try { return JSON.parse(mem('box') || '[]'); } catch (e) { return []; } }
 function vAsk(h) {
   h.innerHTML = '<section class="hero"><div><h2>ウーマの相談箱</h2><p>ルールの質問も、困りごとも、アイデアも。運営が読んで、ここに返事をします。</p></div><button class="chr" aria-label="ひとことを変える">' + chr('think', 'ウーマ') + '</button><p class="say" role="status"></p></section>' +
-    '<div class="two"><div class="sec"><div class="sech"><h2>送る</h2></div><form class="card" style="display:grid;gap:14px"><fieldset class="kd"><legend>種類</legend>' + ['質問', '相談', '提案', '不具合'].map(function (k, i) { return '<label><input type="radio" name="ak" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + k + '</span></label>'; }).join('') + '</fieldset><label>内容<textarea id="at" required minlength="5" maxlength="800" placeholder="例：自費の回数券は、どの項目に入りますか？"></textarea></label><div class="fm"><label>店舗（書かなくてもOK）<select id="as"><option value="">書かない</option>' + D.stores.map(function (s) { return '<option>' + esc(s.n) + '</option>'; }).join('') + '</select></label><label>名前（書かなくてもOK）<input id="an" maxlength="20" autocomplete="off"></label></div><p class="err" role="alert" id="ae"></p><button class="btn pri">送る</button><p class="sub">読めるのは運営メンバーだけです。みんなの役に立つ質問は、名前と店舗を外して「よくある質問」に載せることがあります。急ぎのことは院長かMGへ直接どうぞ。</p></form></div>' +
+    '<div class="two"><div class="sec"><div class="sech"><h2>送る</h2></div><form class="card" style="display:grid;gap:14px"><fieldset class="kd"><legend>種類</legend>' + ['質問', '相談', '提案', '不具合'].map(function (k, i) { return '<label><input type="radio" name="ak" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + k + '</span></label>'; }).join('') + '</fieldset><label>内容<textarea id="at" required minlength="5" maxlength="800" placeholder="例：自費の回数券は、どの項目に入りますか？"></textarea></label><div class="fm"><label>店舗（書かなくてもOK）<select id="as"><option value="">書かない</option>' + D.stores.map(function (s) { return '<option>' + esc(s.n) + '</option>'; }).join('') + '</select></label><label>名前（書かなくてもOK）<input id="an" maxlength="20" autocomplete="off"></label></div><p class="err" role="alert" id="ae"></p><button class="btn pri">送る</button><p class="sub">読めるのは運営だけです。みんなの役に立つ質問は、名前と店舗を外して「よくある質問」に載せることがあります。急ぎのことは院長かMGへ直接どうぞ。</p></form></div>' +
     '<div class="sec"><div class="sech"><h2>自分が送ったもの</h2><p>この端末から送ったものだけ出ます。</p></div><div id="am"><p class="empty">' + (sent().length ? '確認しています…' : 'まだありません。送ると、ここで返事を確認できます。') + '</p></div></div></div>' +
     '<div class="sec"><div class="sech"><h2>よくある質問</h2></div>' + (D.faq && D.faq.length ? D.faq.map(function (x) { return '<details class="card qa"><summary><span class="tag">' + esc(x.k) + '</span> ' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join('') : '<p class="empty">まだありません。</p>') + '</div>';
   talk(h.querySelector('.hero'), ['こんなこと聞いていいのかな？ って思ったら、聞いていいやつ！', '名前は書かなくても大丈夫。', '返事が来たら「自分が送ったもの」に出るよ。']);
