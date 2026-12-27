@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-size:13px;color
 .pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:14px;text-align:center}.pod>div{display:grid;justify-items:center}.pod b{margin-top:6px;font-size:15px}.pod .st{width:100%;margin-top:6px;border-radius:8px 8px 0 0;background:#e6e8e3;padding:8px 2px;display:grid;font-size:14px;font-weight:700}.pod .st strong{font-size:26px;line-height:1.1}.pod .p1 .st{background:var(--bar);padding:18px 2px 22px}.pod .p1 .st strong{font-size:36px}.pod .p2 .st{padding:12px 2px 14px}
 .kd{border:0;padding:0;margin:0;display:flex;gap:8px;flex-wrap:wrap}.kd legend{font-weight:700;font-size:14px;margin-bottom:4px}.kd label{position:relative}.kd input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;min-height:0;cursor:pointer}.kd span{display:grid;place-items:center;border:1px solid var(--line2);border-radius:8px;min-height:44px;padding:0 16px;font-weight:700;margin:0}.kd input:checked+span{background:#17191c;color:#fff;border-color:#17191c}.kd input:focus-visible+span{outline:3px solid #2f6fd0;outline-offset:2px}
 .an{display:flex;gap:10px;align-items:flex-end;margin-top:10px}.an img{height:64px}.an p{background:var(--goldsoft);border-radius:10px;padding:10px 14px;white-space:pre-wrap;flex:1}.an .sub{display:block;margin-top:4px}
-.qa{padding:0;margin-bottom:8px}.qa summary{padding:14px 18px;cursor:pointer;font-weight:700}.qa p{padding:0 18px 16px;white-space:pre-wrap}
+.qa{padding:0;margin-bottom:8px}.qa summary{padding:14px 18px;cursor:pointer;font-weight:700}.qa p{padding:0 18px 16px;white-space:pre-wrap;overflow-wrap:anywhere}.pst summary .sub{font-weight:400}.pf{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 18px 16px}.pf a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .bx{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:8px 18px 0}.bx img{height:76px;align-self:flex-end}.bx>span{padding-bottom:8px}
 .ck{display:flex;gap:10px;align-items:center;font-weight:400;font-size:15px}.ck input{width:22px;min-height:22px;height:22px;margin:0;flex:none}.ck span{margin:0}.pq[hidden]{display:none}
 .upd{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin:-10px 0 12px}
@@ -183,6 +183,21 @@ function peopleView(h, my, full) {
 }
 function lnk(h) { return h.replace(/https:\/\/[\w\-.~:\/?#@!$*+,=%&;]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
 function noticeList(a, tag) { return a.length ? a.map(function (x) { return '<div class="card" style="margin-bottom:10px"><p class="sub n">' + esc(x.d) + (tag ? ' <span class="tag' + (x.to === '運営' ? ' w' : ' g') + '">' + esc(x.to) + '</span>' : '') + '</p><h3 style="font-size:17px">' + esc(x.t) + '</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + lnk(esc(x.b)) + '</p>' + (tag && x.row ? '<button class="go" data-hide="' + x.row + '">掲載をやめる</button>' : '') + '</div>'; }).join('') : '<p class="empty">お知らせはまだありません。</p>'; }
+var PGN = [['', 'すべて'], ['25回', '25th'], ['24回', '24th'], ['RED', 'RED販売'], ['過去', '過去の大会']];
+function purl(id) { return 'https://moveaction.thanksgift.net/app_links?type=news&id=' + id; }
+function postView(h, a, adm) {
+  V.pg = V.pg || ''; V.pc = V.pc || 10;
+  var b = a.filter(function (x) { return !V.pg || x.g === V.pg; });
+  h.innerHTML = '<div class="seg" style="margin-bottom:12px">' + PGN.filter(function (g) { return !g[0] || a.some(function (x) { return x.g === g[0]; }); }).map(function (g) { return '<button data-pg="' + g[0] + '" aria-pressed="' + (g[0] === V.pg) + '">' + g[1] + '</button>'; }).join('') + '</div>' +
+    (b.length ? b.slice(0, V.pc).map(function (x) { return '<details class="card qa pst"><summary><span class="sub n">' + esc([x.d, x.n, x.m].filter(Boolean).join('　')) + '</span><br>' + esc(x.t) + '</summary><p>' + lnk(esc(x.b)) + '</p><div class="pf"><a class="btn" href="' + purl(+x.id) + '" target="_blank" rel="noopener">' + (/写真|動画/.test(x.m) ? '写真・動画をサンクスギフトで見る' : 'サンクスギフトで見る') + '</a>' + (adm ? '<button class="go" data-hp="' + (+x.id) + '">掲載をやめる</button>' : '') + '</div></details>'; }).join('') : '<p class="empty">投稿はまだありません。</p>') +
+    (b.length > V.pc ? '<button class="btn" data-more="1" style="width:100%">もっと見る（残り' + (b.length - V.pc) + '件）</button>' : '');
+  h.onclick = function (e) {
+    var q = e.target.closest('button'); if (!q) return;
+    if (q.dataset.pg !== undefined) { V.pg = q.dataset.pg; V.pc = 10; postView(h, a, adm); h.querySelector('[aria-pressed=true]').focus(); }
+    else if (q.dataset.more) { var n = V.pc; V.pc += 20; postView(h, a, adm); h.querySelectorAll('.pst summary')[n].focus(); }
+    else if (q.dataset.hp && adm) adm(q);
+  };
+}
 function say(t) { var e = document.createElement('div'); e.className = 'msg'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2600); }
 function mem(k, v) { try { if (v === undefined) return localStorage.getItem('ub_' + k); if (v === null) localStorage.removeItem('ub_' + k); else localStorage.setItem('ub_' + k, v); } catch (e) { } return null; }
 function days(s) { var p = String(s).split(/[\/-]/), t = new Date(); return Math.round((new Date(+p[0], p[1] - 1, +p[2]) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
@@ -269,7 +284,7 @@ function vAsk(h) {
 }
 function uid() { try { return crypto.randomUUID(); } catch (e) { return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); } }
 function setMe(n) { ME = n; mem('store', n || null); }
-function go(h) { h.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { hist(b.dataset.go); show(b.dataset.go); scrollTo(0, 0); } }); }
+function go(h) { h.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { if (b.dataset.go === 'news') V.nt = b.dataset.nt || 'n'; hist(b.dataset.go); show(b.dataset.go); scrollTo(0, 0); } }); }
 function aims(s) {
   return D.rules.items.map(function (it, i) {
     var st = steps(i), l = st[st.length - 1], g = l ? goal(i, s.avg[i], l[0]) : null; if (g === null || !has(s.best[i]) || s.avg[i] < (it.u === '円' ? 1000 : it.u === '%' ? 0 : 1)) return null;
@@ -295,6 +310,7 @@ function vHome(h) {
     if (A.length) o += '<div class="sec"><div class="sech"><h2>ねらい目の' + A.length + '項目</h2><p>過去に一度、成長' + A[0].p + '点の目標を超えたことがある項目です。</p></div><div class="pt3">' + A.map(function (a) { var it = D.rules.items[a.i]; return '<div class="card"><h3>' + esc(it.n) + '</h3><strong class="n">' + gf(a.i, a.g) + '</strong><p class="sub n">' + (it.s < 0 ? '以下' : '以上') + 'で成長' + a.p + '点（過去最高 ' + fmt(a.i, s.best[a.i]) + '）</p></div>'; }).join('') + '</div></div>';
   }
   if (D.notices.length) o += '<div class="sec"><div class="sech"><h2>お知らせ</h2><button class="go" data-go="news">すべて見る</button></div>' + noticeList(D.notices.slice(0, 1)) + '</div>';
+  if (D.post) o += '<div class="sec"><div class="sech"><h2>サンクスギフトの新着</h2></div><button class="card bx" data-go="news" data-nt="p"><span><span class="sub n">' + esc([D.post.d, D.post.n].filter(Boolean).join('　')) + '</span><br><b>' + esc(D.post.t) + '</b><br><span class="sub">UMAの投稿をまとめて見る</span></span></button></div>';
   var top;
   if (tot.length) top = tot.slice(0, 10).map(function (q) { return [q.r, q.n, q.p + '点']; });
   else { var B = D.stores.filter(function (q) { return q.on && has(q.avg[0]) && q.kind !== '新店'; }).sort(function (a, b) { return b.avg[0] - a.avg[0]; }).slice(0, 10); top = B.map(function (q, j) { return [j + 1, q.n, fmt(0, q.avg[0])]; }); }
@@ -373,6 +389,13 @@ function ruleSoon(h) {
     '<div class="sec"><div class="sech"><h2>評価するのは9項目</h2></div><div class="two" style="row-gap:12px"><div class="card"><h3>店舗と個人の両方で見る</h3>' + L(B) + '</div><div class="card"><h3>店舗だけで見る</h3>' + L(S) + '</div></div></div>' +
     '<div class="sec"><div class="card"><h3>配点は、最終調整中です</h3><p>何点付くかは、決まりしだいこの画面でお知らせします。わからないことは相談箱から聞いてください。</p><button class="btn" data-go="ask">相談箱を開く</button></div></div>'; go(h);
 }
-function vNews(h) { h.innerHTML = '<div class="sec"><div class="sech"><h2>お知らせ</h2></div>' + noticeList(D.notices) + '</div>'; }
+function vNews(h) {
+  V.nt = V.nt || 'n';
+  h.innerHTML = '<div class="sec"><div class="seg" id="nseg" style="margin-bottom:16px"><button data-n="n" aria-pressed="' + (V.nt === 'n') + '">運営から</button><button data-n="p" aria-pressed="' + (V.nt === 'p') + '">サンクスギフト</button></div>' + (V.nt === 'n' ? noticeList(D.notices) : '<div class="sech"><h2>サンクスギフトのUMA投稿</h2><p>題名を押すと本文が読めます。「いいね」やコメントは、サンクスギフトからお願いします。</p></div><div id="pv"><p class="empty">読み込んでいます…</p></div>') + '</div>';
+  $('nseg').onclick = function (e) { var b = e.target.closest('button'); if (b) { V.nt = b.dataset.n; vNews(h); $('nseg').querySelector('[aria-pressed=true]').focus(); } };
+  if (V.nt !== 'p') return;
+  if (D.posts) { postView($('pv'), D.posts); return; }
+  again('getPosts', [CODE]).then(function (a) { D.posts = a; if ($('pv')) postView($('pv'), a); }).catch(function () { if ($('pv')) { $('pv').innerHTML = '<p class="empty">読み込めませんでした。<br><button class="btn" id="pr">もう一度読み込む</button></p>'; $('pr').onclick = function () { vNews(h); }; } });
+}
 login('UMA BOARD', 'getStaff', 'code', boot);
 </script></body></html>
