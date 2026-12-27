@@ -126,19 +126,35 @@ function list(m, i) {
   a.forEach(function (x, j) { x.r = j && a[j - 1].p === x.p ? a[j - 1].r : j + 1; });
   return a;
 }
+var NOTE = '<p class="odd" style="margin:0 0 12px">順位は、いまの実績の目安です。表彰はポイント制で、シークレットポイントも加わります。<b>この順位のまま表彰されるわけではありません。</b></p>';
+function updt(k) { var t = D.meta.upd && D.meta.upd[k]; return t ? '<p class="sub" style="margin-bottom:10px">' + esc(t) + ' 更新</p>' : ''; }
+function sgrow(i, v, avg) { var it = D.rules.items[i]; if (!has(v) || !has(avg) || avg < (it.u === '円' ? 10000 : it.u === '%' ? .01 : 1)) return null; return it.mode === '伸び率' ? it.s * (v / avg - 1) : it.s * (v - avg); }
+function gtxt(i, g) { return (g >= 0 ? '+' : '') + (g * 100).toFixed(1) + (D.rules.items[i].mode === '伸び率' ? '%' : 'ポイント'); }
+function growTable(i, S, me, avgOf) {
+  var it = D.rules.items[i], a = []; for (var n in S) { var s = store(n); if (!s || !s.on) continue; var av = avgOf(n, s), g = sgrow(i, S[n][i], av); if (g !== null) a.push({ n: n, g: Math.round(g * 1e4) / 1e4, v: S[n][i], av: av }); }
+  a.sort(function (x, y) { return y.g - x.g; }); a.forEach(function (x, j) { x.r = j && a[j - 1].g === x.g ? a[j - 1].r : j + 1; });
+  return '<div class="card"><table class="rank"><tbody>' + a.map(function (x) { return '<tr' + (x.n === me ? ' class="me" id="meRow"' : '') + '><td class="no n">' + x.r + '</td><td><b>' + esc(x.n) + '</b><br><span class="sub n">平均 ' + fmt(i, x.av) + ' → ' + fmt(i, x.v) + '</span></td><td class="r pt n"' + (x.g < 0 ? ' style="color:var(--sub)"' : '') + '>' + gtxt(i, x.g) + '</td></tr>'; }).join('') + '</tbody></table>' + (a.length ? '<p class="sub">' + (it.s < 0 ? '離反率は、下がった店ほど上位です。' : '') + '平均の記録がない店と、平均がごく小さい店は載せていません。</p>' : '<p class="empty">くらべられる数字がまだありません。</p>') + '</div>';
+}
+function half0(m) { var d = new Date(); return d.getFullYear() === 2027 && d.getMonth() + 1 === +m ? '月の途中の数字なので、売上や来院数はまだ低く出ます。' : ''; }
+function gseg(g, a) { return '<div class="seg" id="gseg" style="margin-bottom:12px"><button data-g="0" aria-pressed="' + !g + '">' + a + '</button><button data-g="1" aria-pressed="' + !!g + '">成長</button></div>'; }
 function rankView(host, me) {
   var ms = months(); V.m = V.m && (V.m === 'all' || D.months[V.m]) ? V.m : ms[ms.length - 1]; if (V.i === undefined || V.m === 'all') V.i = -1;
   var h = '<div class="sec"><div class="sech"><h2>' + (V.m === 'all' ? '3か月の累計順位' : V.m + '月の順位') + '</h2><div class="seg" id="mseg">' + ms.map(function (m) { return '<button data-m="' + m + '" aria-pressed="' + (V.m === m) + '">' + m + '月</button>'; }).join('') + '<button data-m="all" aria-pressed="' + (V.m === 'all') + '">累計</button></div></div>';
-  if (V.m !== 'all') h += itemSel(V.i, 1);
+  h += NOTE + updt('s'); if (V.m !== 'all') h += gseg(V.g, '点数') + (V.g && V.i < 0 ? (V.i = 0, '') : '') + itemSel(V.i, !V.g);
+  if (V.g && V.m !== 'all') {
+    var Q = D.months[V.m], Z = {}; for (var q in Q.s) Z[q] = Q.s[q].a; host.innerHTML = h + '<p class="sub" style="margin-bottom:10px">' + V.m + '月の実績が、過去の平均（' + esc(D.meta.base) + '）からどれだけ伸びたか。' + half0(V.m) + '</p>' + growTable(V.i, Z, me, function (n, s) { return Q.k && Q.k[n] ? Q.k[n][V.i] : s.avg[V.i]; }) + '</div>'; bindRank(host, me); return;
+  }
   var a = list(V.m, V.i), mi = a.filter(function (x) { return x.n === me; })[0], max = V.i < 0 ? D.rules.items.length * 100 * (V.m === 'all' ? ms.length : 1) : 100, top = a.length ? a[0].p : 1;
   h += meBar(mi, a, '点'); var half = V.m !== 'all' && a.filter(function (x) { return x.c < D.rules.items.length; }).length;
   if (half) h += '<p class="sub" style="margin-bottom:10px">数字がまだそろっていない店が' + half + '店あります。そろうと順位が変わります。</p>';
   if (a.length) h += raceBox(a.slice(0, 8).map(function (x) { return { n: x.n, v: x.p, t: x.p + '点' }; }), me, mi && mi.r > 8 ? { n: me, v: mi.p, t: mi.p + '点', r: mi.r } : null);
   h += '<div class="card"><table class="rank"><thead><tr><th>順位</th><th>店舗</th><th class="hide" style="width:38%"></th>' + (V.i >= 0 ? '<th class="r">実績（伸び）</th>' : '') + '<th class="r">' + max + '点満点</th></tr></thead><tbody>' +
     a.map(function (x) { var s = store(x.n) || {}; return '<tr' + (x.n === me ? ' class="me" id="meRow"' : '') + '><td class="no n">' + x.r + '</td><td><b>' + esc(x.n) + '</b>' + (V.i < 0 && x.c < D.rules.items.length ? ' <span class="tag w">' + x.c + '／' + D.rules.items.length + '項目</span>' : '') + ' <span class="sub hide">' + esc(s.area || '') + '</span></td><td class="hide"><div class="pb"><i style="width:' + (top ? x.p / top * 100 : 0) + '%"></i></div></td>' + (V.i >= 0 ? '<td class="r n sub">' + fmt(V.i, x.v) + '<br>' + (x.g === null ? '' : (x.g >= 0 ? '+' : '') + (x.g * 100).toFixed(1) + (D.rules.items[V.i].mode === '伸び率' ? '%' : 'pt')) + '</td>' : '') + '<td class="r pt n">' + x.p + '<small>点</small></td></tr>'; }).join('') + '</tbody></table>' + (a.length ? '' : '<p class="empty">点数はまだありません。</p>') + '</div></div>';
-  host.innerHTML = h;
-  host.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.m) V.m = b.dataset.m; if (b.dataset.jump) { jump(); return; } if (b.dataset.m) rankView(host, me); };
-  host.onchange = function (e) { if (e.target.id === 'isl') { V.i = +e.target.value; rankView(host, me); $('isl').focus(); } }; race(host);
+  host.innerHTML = h; bindRank(host, me); race(host);
+}
+function bindRank(host, me) {
+  host.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.g) { V.g = +b.dataset.g; if (!V.g) V.i = -1; rankView(host, me); return; } if (b.dataset.m) V.m = b.dataset.m; if (b.dataset.jump) { jump(); return; } if (b.dataset.m) rankView(host, me); };
+  host.onchange = function (e) { if (e.target.id === 'isl') { V.i = +e.target.value; rankView(host, me); $('isl').focus(); } };
 }
 function itemSel(v, all) { return '<label style="max-width:260px;margin-bottom:12px">項目<select id="isl">' + (all ? '<option value="-1">総合</option>' : '') + D.rules.items.map(function (x, i) { return '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join('') + '</select></label>'; }
 function meBar(x, a, u) {
@@ -162,22 +178,22 @@ function party(n) {
   b.innerHTML = h; b.setAttribute('aria-hidden', 'true'); document.body.appendChild(b); setTimeout(function () { b.remove(); }, 4300);
 }
 function face(n, c) { var f = D.faces && D.faces[n.replace(/\s/g, '')]; return f ? '<img class="fc ' + (c || '') + '" src="data:image/webp;base64,' + f + '" alt="">' : '<span class="fc nf ' + (c || '') + '" aria-hidden="true">' + esc(n.slice(0, 1)) + '</span>'; }
-var PK = { real: '実売上', total: '総売上', visit: '来院数', grow: '伸び率' };
-function pv(k, v) { return k === 'grow' ? '+' + (v * 100).toFixed(1) + '%' : k === 'visit' ? v.toLocaleString() + '人' : (v / 1e4).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万円'; }
+var PK = { real: '実売上', total: '総売上', visit: '来院数' };
+function pv(k, v) { return /G$/.test(k) ? '+' + (v * 100).toFixed(1) + '%' : k === 'visit' ? v.toLocaleString() + '人' : (v / 1e4).toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万円'; }
 function pdef() { var P = D.people || [], i = 0; while (i < P.length && (P[i].w || /〜/.test(P[i].t))) i++; return i < P.length ? i : 0; }
 function peopleView(h, my, full) {
   var P = D.people || []; if (!P.length) { h.innerHTML = '<p class="empty">個人の数字はまだありません。</p>'; return; }
-  if (V.pp === undefined || !P[V.pp]) V.pp = pdef(); var p = P[V.pp]; if (!p.r[V.pk]) V.pk = 'real'; V.pn = V.pn || 0;
-  var a = p.r[V.pk].filter(function (x) { return !V.pn || x[3]; }); if (V.pn) { a = a.map(function (x) { return x.slice(); }); a.forEach(function (x, i) { x[0] = i && a[i - 1][4] === x[4] ? a[i - 1][0] : i + 1; }); if (!full) a = a.filter(function (x) { return x[0] <= 10; }); } else if (!full) a = a.filter(function (x) { return x[0] <= 30; });
+  if (V.pp === undefined || !P[V.pp]) V.pp = pdef(); var p = P[V.pp]; if (!p.r[V.pk]) V.pk = 'real'; V.pn = V.pn || 0; var gr = !!V.pg3 && !!p.r[V.pk + 'G'], K = V.pk + (gr ? 'G' : '');
+  var a = p.r[K].filter(function (x) { return !V.pn || x[3]; }); if (V.pn) { a = a.map(function (x) { return x.slice(); }); a.forEach(function (x, i) { x[0] = i && a[i - 1][4] === x[4] ? a[i - 1][0] : i + 1; }); if (!full) a = a.filter(function (x) { return x[0] <= 10; }); } else if (!full) a = a.filter(function (x) { return x[0] <= 30; });
   if (full && V.pq) a = a.filter(function (x) { return (x[1] + x[2]).replace(/\s/g, '').indexOf(V.pq.replace(/\s/g, '')) >= 0; });
   var B = function (k, v, t, on) { return '<button data-' + k + '="' + v + '" aria-pressed="' + on + '">' + t + '</button>'; };
-  var o = '<div class="sec"><div class="sech"><h2>個人ランキング</h2><p>' + (V.pk === 'grow' ? '前の3か月と比べて、実売上がどれだけ伸びたか。' : '') + (full ? '全員分を表示しています（全スタッフ用は上位30名と新人の上位10名だけ）。' : '各部門の上位' + (V.pn ? '10' : '30') + '名です。') + (p.w ? '<br>' + esc(p.w) : '') + '</p></div><label style="max-width:260px">期間<select id="pps">' + P.map(function (x, i) { return '<option value="' + i + '"' + (i === V.pp ? ' selected' : '') + '>' + x.t + '</option>'; }).join('') + '</select></label><div class="seg" style="margin:10px 0 12px">' + Object.keys(PK).filter(function (k) { return p.r[k]; }).map(function (k) { return B('pk', k, PK[k], k === V.pk); }).join('') + B('pn', V.pn ? 0 : 1, '新人だけ', !!V.pn) + '</div>';
+  var o = '<div class="sec"><div class="sech"><h2>個人ランキング</h2><p>' + (gr ? PK[V.pk] + 'の月平均が、直前の3か月とくらべてどれだけ伸びたか。' : '') + (full ? '全員分を表示しています（全スタッフ用は上位30名と新人の上位10名だけ）。' : '各部門の上位' + (V.pn ? '10' : '30') + '名です。') + (p.w ? '<br>' + esc(p.w) : '') + '</p></div>' + NOTE + updt('p') + '<label style="max-width:260px">期間<select id="pps">' + P.map(function (x, i) { return '<option value="' + i + '"' + (i === V.pp ? ' selected' : '') + '>' + x.t + '</option>'; }).join('') + '</select></label><div class="seg" style="margin:10px 0 12px">' + Object.keys(PK).map(function (k) { return B('pk', k, PK[k], k === V.pk); }).join('') + '</div><div class="seg" style="margin:0 0 12px">' + B('pg3', 0, '実績', !gr) + (p.r.realG ? B('pg3', 1, '成長', gr) : '') + B('pn', V.pn ? 0 : 1, '新人だけ', !!V.pn) + '</div>';
   if (full) o += '<label style="max-width:320px;margin-bottom:12px">名前・店舗でさがす<input id="pq" value="' + esc(V.pq || '') + '"></label>';
   var T = V.pq || a.length < 3 ? [] : a.slice(0, 3);
-  if (T.length === 3) o += '<div class="pod">' + [1, 0, 2].map(function (i) { var x = T[i]; return '<div class="p' + (i + 1) + '">' + face(x[1], 'l') + '<b>' + esc(x[1]) + '</b><span class="sub">' + esc(x[2]) + '</span><div class="st"><strong class="n">' + x[0] + '</strong><span class="n">' + pv(V.pk, x[4]) + '</span></div></div>'; }).join('') + '</div>';
-  o += '<div class="card"><table class="rank"><tbody>' + a.slice(T.length).map(function (x) { return '<tr' + (x[2] === my ? ' class="me"' : '') + '><td class="no n">' + x[0] + '</td><td><div class="pr">' + face(x[1]) + '<span><b>' + esc(x[1]) + '</b>' + (x[3] ? ' <span class="tag g">新人</span>' : '') + '<br><span class="sub">' + esc(x[2]) + '</span></span></div></td><td class="r pt n">' + pv(V.pk, x[4]) + '</td></tr>'; }).join('') + '</tbody></table>' + (a.length ? '' : '<p class="empty">あてはまる人がいません。</p>') + '</div></div>';
+  if (T.length === 3) o += '<div class="pod">' + [1, 0, 2].map(function (i) { var x = T[i]; return '<div class="p' + (i + 1) + '">' + face(x[1], 'l') + '<b>' + esc(x[1]) + '</b><span class="sub">' + esc(x[2]) + '</span><div class="st"><strong class="n">' + x[0] + '</strong><span class="n">' + pv(K, x[4]) + '</span></div></div>'; }).join('') + '</div>';
+  o += '<div class="card"><table class="rank"><tbody>' + a.slice(T.length).map(function (x) { return '<tr' + (x[2] === my ? ' class="me"' : '') + '><td class="no n">' + x[0] + '</td><td><div class="pr">' + face(x[1]) + '<span><b>' + esc(x[1]) + '</b>' + (x[3] ? ' <span class="tag g">新人</span>' : '') + '<br><span class="sub">' + esc(x[2]) + (gr ? '<br><span class="n">' + pv(V.pk, x[5]) + ' → ' + pv(V.pk, x[6]) + '</span>' : '') + '</span></span></div></td><td class="r pt n">' + pv(K, x[4]) + '</td></tr>'; }).join('') + '</tbody></table>' + (gr ? '<p class="sub">直前の3か月の月平均が、' + (V.pk === 'visit' ? '50人' : '20万円') + 'に届かない人は載せていません。</p>' : '') + (a.length ? '' : '<p class="empty">あてはまる人がいません。</p>') + '</div></div>';
   h.innerHTML = o;
-  h.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; ['pk', 'pn'].forEach(function (k) { if (b.dataset[k] !== undefined) V[k] = k === 'pk' ? b.dataset[k] : +b.dataset[k]; }); peopleView(h, my, full); };
+  h.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; ['pk', 'pn', 'pg3'].forEach(function (k) { if (b.dataset[k] !== undefined) V[k] = k === 'pk' ? b.dataset[k] : +b.dataset[k]; }); peopleView(h, my, full); };
   h.onchange = function (e) { if (e.target.id === 'pps') { V.pp = +e.target.value; peopleView(h, my, full); $('pps').focus(); } if (e.target.id === 'pq') { V.pq = e.target.value; peopleView(h, my, full); } };
 }
 function lnk(h) { return h.replace(/https:\/\/[\w\-.~:\/?#@!$*+,=%&;]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
