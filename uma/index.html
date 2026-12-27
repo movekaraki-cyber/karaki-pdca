@@ -73,6 +73,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-size:13px;color
 .tb h1{white-space:nowrap}@media(max-width:360px){.tb .in{gap:8px;padding:0 10px}.tb .lgm{height:28px}.tb h1{font-size:14px}.tb .cd{font-size:12px}.tb .cd strong{font-size:18px}}
 .odd{background:#fbeed3;border-radius:8px;padding:12px 14px;margin-top:12px;font-size:14px}
 @media(max-width:860px){.msg{bottom:80px;width:max-content}}
+
+.nt1{font-size:13px;color:var(--sub);margin:0 0 12px}.nt1 button{border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;padding:12px 0 12px 4px;margin:-12px 0}.lf{font-size:15px;margin-top:2px}.lf b{font-size:19px;margin-left:3px}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}.big strong{display:block;font-size:clamp(28px,7vw,44px);line-height:1.15}.big small{font-size:15px}
 .its{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .it{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.it h3{font-size:16px;flex:1}.gl b{font-size:22px}.gl strong{background:var(--goldsoft);color:var(--gold);border-radius:6px;padding:2px 8px;font-size:18px}
@@ -100,6 +102,14 @@ function gf(i, v) {
   var it = D.rules.items[i], q = it.u === '円' ? (Math.abs(v) >= 10000 ? 100 : 10) : it.u === '%' ? .001 : 1, x = v / q;
   return fmt(i, (it.s < 0 ? Math.floor(x + 1e-6) : Math.ceil(x - 1e-6)) * q, 2);
 }
+function amt(i, d, one) {
+  var u = D.rules.items[i].u; d = Math.abs(d);
+  if (u === '%') return (d * 100).toFixed(1).replace(/\.0$/, '') + 'ポイント';
+  if (u === '円') return fmt(i, d >= 1e4 ? Math.ceil(d / 100 - 1e-6) * 100 : Math.ceil(d / 10 - 1e-6) * 10, 2);
+  return fmt(i, one ? Math.ceil(d - 1e-6) : d);
+}
+function dif(i, a, b) { return amt(i, D.rules.items[i].u === '%' ? (Math.round(b * 1000) - Math.round(a * 1000)) / 1000 : b - a, 1); }
+var LOW = ' <span class="tag">低いほど良い</span>';
 function step(t, g) { var p = 0; t.forEach(function (x) { if (g >= x[0] && x[1] > p) p = x[1]; }); return p; }
 function score(i, v, avg, best) {
   var it = D.rules.items[i], s = it.s, o = { g: null, b: 0, u: null, r: null };
@@ -128,6 +138,7 @@ function list(m, i) {
   return a;
 }
 var NOTE = '<p class="odd" style="margin:0 0 12px">順位は、いまの実績の目安です。表彰はポイント制で、シークレットポイントも加わります。<b>この順位のまま表彰されるわけではありません。</b></p>';
+var NOTE1 = function () { return '<p class="nt1">この順位のまま表彰されるわけではありません。' + (NAV.some(function (x) { return x[0] === 'rule'; }) ? '<button data-rule="1">くわしく</button>' : '') + '</p>'; };
 function updt(k) { var t = D.meta.upd && D.meta.upd[k]; return t ? '<p class="sub" style="margin-bottom:10px">' + esc(t) + ' 更新</p>' : ''; }
 function sgrow(i, v, avg) { var it = D.rules.items[i]; if (!has(v) || !has(avg) || avg < (it.u === '円' ? 10000 : it.u === '%' ? .01 : 1)) return null; return it.mode === '伸び率' ? it.s * (v / avg - 1) : it.s * (v - avg); }
 function gtxt(i, g) { return (g >= 0 ? '+' : '') + (g * 100).toFixed(1) + (D.rules.items[i].mode === '伸び率' ? '%' : 'ポイント'); }
@@ -141,14 +152,14 @@ function gseg(g, a) { return '<div class="seg" id="gseg" style="margin-bottom:12
 function rankView(host, me) {
   var ms = months(); V.m = V.m && (V.m === 'all' || D.months[V.m]) ? V.m : ms[ms.length - 1]; if (V.i === undefined || V.m === 'all') V.i = -1;
   var h = '<div class="sec"><div class="sech"><h2>' + (V.m === 'all' ? '3か月の累計順位' : V.m + '月の順位') + '</h2><div class="seg" id="mseg">' + ms.map(function (m) { return '<button data-m="' + m + '" aria-pressed="' + (V.m === m) + '">' + m + '月</button>'; }).join('') + '<button data-m="all" aria-pressed="' + (V.m === 'all') + '">累計</button></div></div>';
-  h += NOTE + updt('s'); if (V.m !== 'all') h += gseg(V.g, '点数') + (V.g && V.i < 0 ? (V.i = 0, '') : '') + itemSel(V.i, !V.g);
+  h += NOTE1() + updt('s'); if (V.m !== 'all') h += gseg(V.g, '点数') + (V.g && V.i < 0 ? (V.i = 0, '') : '') + itemSel(V.i, !V.g);
   if (V.g && V.m !== 'all') {
     var Q = D.months[V.m], Z = {}; for (var q in Q.s) Z[q] = Q.s[q].a; host.innerHTML = h + '<p class="sub" style="margin-bottom:10px">' + V.m + '月の実績が、過去の平均（' + esc(D.meta.base) + '）からどれだけ伸びたか。' + half0(V.m) + '</p>' + growTable(V.i, Z, me, function (n, s) { return Q.k && Q.k[n] ? Q.k[n][V.i] : s.avg[V.i]; }) + '</div>'; bindRank(host, me); return;
   }
   var a = list(V.m, V.i), mi = a.filter(function (x) { return x.n === me; })[0], max = V.i < 0 ? D.rules.items.length * 100 * (V.m === 'all' ? ms.length : 1) : 100, top = a.length ? a[0].p : 1;
   h += meBar(mi, a, '点'); var half = V.m !== 'all' && a.filter(function (x) { return x.c < D.rules.items.length; }).length;
   if (half) h += '<p class="sub" style="margin-bottom:10px">数字がまだそろっていない店が' + half + '店あります。そろうと順位が変わります。</p>';
-  if (a.length) h += raceBox(a.slice(0, 8).map(function (x) { return { n: x.n, v: x.p, t: x.p + '点' }; }), me, mi && mi.r > 8 ? { n: me, v: mi.p, t: mi.p + '点', r: mi.r } : null);
+  if (a.length) h += raceBox(a.slice(0, 3).map(function (x) { return { n: x.n, v: x.p, t: x.p + '点' }; }), me, mi && a.indexOf(mi) > 2 ? { n: me, v: mi.p, t: mi.p + '点', r: mi.r } : null);
   h += '<div class="card"><table class="rank"><thead><tr><th>順位</th><th>店舗</th><th class="hide" style="width:38%"></th>' + (V.i >= 0 ? '<th class="r">実績（伸び）</th>' : '') + '<th class="r">' + max + '点満点</th></tr></thead><tbody>' +
     a.map(function (x) { var s = store(x.n) || {}; return '<tr' + (x.n === me ? ' class="me" id="meRow"' : '') + '><td class="no n">' + x.r + '</td><td><b>' + esc(x.n) + '</b>' + (V.i < 0 && x.c < D.rules.items.length ? ' <span class="tag w">' + x.c + '／' + D.rules.items.length + '項目</span>' : '') + ' <span class="sub hide">' + esc(s.area || '') + '</span></td><td class="hide"><div class="pb"><i style="width:' + (top ? x.p / top * 100 : 0) + '%"></i></div></td>' + (V.i >= 0 ? '<td class="r n sub">' + fmt(V.i, x.v) + '<br>' + (x.g === null ? '' : (x.g >= 0 ? '+' : '') + (x.g * 100).toFixed(1) + (D.rules.items[V.i].mode === '伸び率' ? '%' : 'pt')) + '</td>' : '') + '<td class="r pt n">' + x.p + '<small>点</small></td></tr>'; }).join('') + '</tbody></table>' + (a.length ? '' : '<p class="empty">点数はまだありません。</p>') + '</div></div>';
   host.innerHTML = h; bindRank(host, me); race(host);
@@ -188,7 +199,7 @@ function peopleView(h, my, full) {
   var a = p.r[K].filter(function (x) { return !V.pn || x[3]; }); if (V.pn) { a = a.map(function (x) { return x.slice(); }); a.forEach(function (x, i) { x[0] = i && a[i - 1][4] === x[4] ? a[i - 1][0] : i + 1; }); if (!full) a = a.filter(function (x) { return x[0] <= 10; }); } else if (!full) a = a.filter(function (x) { return x[0] <= 30; });
   if (full && V.pq) a = a.filter(function (x) { return (x[1] + x[2]).replace(/\s/g, '').indexOf(V.pq.replace(/\s/g, '')) >= 0; });
   var B = function (k, v, t, on) { return '<button data-' + k + '="' + v + '" aria-pressed="' + on + '">' + t + '</button>'; };
-  var o = '<div class="sec"><div class="sech"><h2>個人ランキング</h2><p>' + (gr ? PK[V.pk] + 'の月平均が、直前の3か月とくらべてどれだけ伸びたか。' : '') + (full ? '全員分を表示しています（全スタッフ用は上位30名と新人の上位10名だけ）。' : '各部門の上位' + (V.pn ? '10' : '30') + '名です。') + (p.w ? '<br>' + esc(p.w) : '') + '</p></div>' + NOTE + updt('p') + '<label style="max-width:260px">期間<select id="pps">' + P.map(function (x, i) { return '<option value="' + i + '"' + (i === V.pp ? ' selected' : '') + '>' + x.t + '</option>'; }).join('') + '</select></label><div class="seg" style="margin:10px 0 12px">' + Object.keys(PK).map(function (k) { return B('pk', k, PK[k], k === V.pk); }).join('') + '</div><div class="seg" style="margin:0 0 12px">' + B('pg3', 0, '実績', !gr) + (p.r.realG ? B('pg3', 1, '成長', gr) : '') + B('pn', V.pn ? 0 : 1, '新人だけ', !!V.pn) + '</div>';
+  var o = '<div class="sec"><div class="sech"><h2>個人ランキング</h2><p>' + (gr ? PK[V.pk] + 'の月平均が、直前の3か月とくらべてどれだけ伸びたか。' : '') + (full ? '全員分を表示しています（全スタッフ用は上位30名と新人の上位10名だけ）。' : '各部門の上位' + (V.pn ? '10' : '30') + '名です。') + (p.w ? '<br>' + esc(p.w) : '') + '</p></div>' + NOTE1() + updt('p') + '<label style="max-width:260px">期間<select id="pps">' + P.map(function (x, i) { return '<option value="' + i + '"' + (i === V.pp ? ' selected' : '') + '>' + x.t + '</option>'; }).join('') + '</select></label><div class="seg" style="margin:10px 0 12px">' + Object.keys(PK).map(function (k) { return B('pk', k, PK[k], k === V.pk); }).join('') + '</div><div class="seg" style="margin:0 0 12px">' + B('pg3', 0, '実績', !gr) + (p.r.realG ? B('pg3', 1, '成長', gr) : '') + B('pn', V.pn ? 0 : 1, '新人だけ', !!V.pn) + '</div>';
   if (full) o += '<label style="max-width:320px;margin-bottom:12px">名前・店舗でさがす<input id="pq" value="' + esc(V.pq || '') + '"></label>';
   var T = V.pq || a.length < 3 ? [] : a.slice(0, 3);
   if (T.length === 3) o += '<div class="pod">' + [1, 0, 2].map(function (i) { var x = T[i]; return '<div class="p' + (i + 1) + '">' + face(x[1], 'l') + '<b>' + esc(x[1]) + '</b><span class="sub">' + esc(x[2]) + '</span><div class="st"><strong class="n">' + x[0] + '</strong><span class="n">' + pv(K, x[4]) + '</span></div></div>'; }).join('') + '</div>';
@@ -272,9 +283,41 @@ var NAV = [['home', 'ホーム'], ['rank', '店舗'], ['ppl', '個人'], ['mine'
 function boot(d) { D = d; ME = mem('store') || ''; if (!store(ME) || !store(ME).on) ME = ''; show(TAB || location.hash.slice(1) || 'home'); }
 function show(t) {
   if (!NAV.some(function (x) { return x[0] === t; })) t = 'home';
-  TAB = t; NAV.forEach(function (x) { if (x[0] === t) head(t === 'home' ? 'UMA BOARD' : t === 'rank' ? '店舗順位' : t === 'ppl' ? '個人ランキング' : x[1]); });
+  TAB = t; mark(t); NAV.forEach(function (x) { if (x[0] === t) head(t === 'home' ? 'UMA BOARD' : t === 'rank' ? '店舗順位' : t === 'ppl' ? '個人ランキング' : x[1]); });
   tabs(NAV, t, show, esc(ME ? ME + 'で表示中' : '店舗を選んでください'));
   var m = $('main'); m.innerHTML = '<div id="v"></div>'; ({ home: vHome, rank: vRank, ppl: vPpl, mine: vMine, rule: vRule, ask: vAsk, news: vNews })[t]($('v'));
+}
+document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-rule]')) { hist('rule'); show('rule'); scrollTo(0, 0); } });
+var SQ = [], ST = 0, SM = null;
+function mark(t) {
+  var n = new Date(), d = n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate(), o = SM; if (!o) try { o = JSON.parse(mem('seen') || 'null'); } catch (e) { }
+  if (!o || o.d !== d || !o.a) o = { d: d, a: [] }; if (!o.a.length) { o.a.push('open'); SQ.push('open'); } if (o.a.indexOf(t) < 0) { o.a.push(t); SQ.push(t); } SM = o; mem('seen', JSON.stringify(o));
+  if (SQ.length && !ST) ST = setTimeout(function () { ST = 0; var q = SQ; SQ = []; if (q.length) call('seen', CODE, ME, q).catch(function () { }); }, 6000 + Math.random() * 14000);
+}
+addEventListener('pagehide', function () { if (!SQ.length || !API || !navigator.sendBeacon) return; var q = SQ; SQ = []; navigator.sendBeacon(API, JSON.stringify({ fn: 'seen', args: [CODE, ME, q] })); });
+var SN = '<p class="sub" style="margin-top:14px">使いやすくするため、どの店でどの画面が開かれたかを数えています。だれが見たかは記録していません。</p>';
+function cum(i) { return i > 0 && D.rules.items[i].u !== '%'; }
+function nowOf(n) { return D.now && D.now.s[n]; }
+function prog(i, s, v) {
+  var a = s.avg[i], b = s.best[i]; if (!cum(i) || !has(v) || !has(a) || !has(b) || a < (D.rules.items[i].u === '円' ? 1000 : 1)) return null;
+  var g = v < a ? a : v < b ? b : null; return { i: i, v: v, g: g, t: v < a ? '過去平均' : '過去最高', q: g ? v / g : 2, ok: D.now.e < 1 && D.now.e >= .1 && v >= a * D.now.e };
+}
+function left(p) { return p.g ? p.t + 'まで あと<b class="n">' + amt(p.i, p.g - p.v, 1) + '</b>' : p.v > 0 ? '<b>自己最高に到達！</b>' : ''; }
+function track2(i, s, v) {
+  var a = s.avg[i], b = s.best[i], mx = Math.max(a || 0, b || 0, v || 0) * 1.06; if (!mx) return ''; var X = function (x) { return Math.max(0, Math.min(100, x / mx * 100)); };
+  return '<div class="tk" aria-hidden="true"><i class="ln"></i>' + (has(a) ? '<i class="z" style="left:' + X(a) + '%"></i>' : '') + (has(b) ? '<i class="bs" style="left:' + X(b) + '%"></i>' : '') + (has(v) ? (cum(i) ? '<i class="fl" style="left:0;width:' + X(v) + '%"></i>' : '') + '<i class="nw" style="left:' + X(v) + '%"></i>' : '') + '</div>';
+}
+function nowT() { return D.now.m + '月、' + (D.now.e < 1 ? 'ここまで' : 'の結果'); }
+function nowHome(s, v) {
+  var a = D.rules.items.map(function (it, i) { return prog(i, s, v[i]); }).filter(function (p) { return p && p.v > 0; }).sort(function (x, y) { return y.q - x.q; }), top = a.filter(function (p) { return !p.g; }).slice(0, 1); a = top.concat(a.filter(function (p) { return p.g; })).slice(0, 3);
+  if (!a.length) return '';
+  return '<div class="sec"><div class="sech"><h2>' + nowT().replace('、の', 'の') + '</h2><button class="go" data-go="mine">9項目を見る</button></div><div class="pt3">' + a.map(function (p) { return '<div class="card"><h3>' + esc(D.rules.items[p.i].n) + (p.ok ? ' <span class="tag g">いいペース</span>' : '') + '</h3><strong class="n">' + (p.g ? 'あと' + amt(p.i, p.g - p.v, 1) : '自己最高！') + '</strong><p class="sub n">' + (p.g ? p.t + ' ' + fmt(p.i, p.g, 2) + 'まで。' : '') + (D.now.e < 1 ? 'いま ' : '') + fmt(p.i, p.v, 2) + '</p></div>'; }).join('') + '</div><p class="sub" style="margin-top:8px">' + (D.now.e < 1 ? esc(D.now.u) + 'の朝の時点。' : '') + '点数と順位は、月末の集計のあとに出ます。</p></div>';
+}
+function nowMine(s, v) {
+  return '<div class="sech"><h2>' + esc(s.n) + '　' + nowT().replace('、の', 'の') + '</h2><p>' + (D.now.e < 1 ? esc(D.now.u) + 'の朝の時点です。日割りで見て、過去平均より速い項目に「いいペース」が付きます。' : '月末までの数字です。') + '点数と順位は、月末の集計のあとに出ます。平均は' + esc(D.meta.base) + 'です。' + esc(D.meta.note || '') + '</p></div><div class="lg sub"><span><i class="d"></i>いま</span><span><i class="a"></i>過去平均</span><span><i class="c"></i>過去最高</span></div><div class="its">' + D.rules.items.map(function (it, i) {
+    var p = prog(i, s, v[i]), w = i === 0 ? '月末の集計のあとに出ます' : 'まだ数字が入っていません';
+    return '<article class="card"><div class="it"><h3>' + esc(it.n) + (it.s < 0 ? LOW : '') + (p && p.ok ? ' <span class="tag g">いいペース</span>' : '') + '</h3><p class="gl">' + (has(v[i]) ? '<span class="sub">' + (D.now.e < 1 ? 'いま' : '結果') + '</span> <b class="n">' + fmt(i, v[i], 2) + '</b>' : '<span class="sub">' + w + '</span>') + '</p></div>' + (has(v[i]) ? track2(i, s, v[i]) : '') + (p && left(p) ? '<p class="lf">' + left(p) + '</p>' : it.u === '%' && has(v[i]) && D.now.e < 1 ? '<p class="sub">月の途中は動きが大きいので、参考に見てください。</p>' : '') + '<p class="sub n">平均 ' + fmt(i, s.avg[i]) + '　過去最高 ' + fmt(i, s.best[i]) + '</p></article>';
+  }).join('') + '</div>';
 }
 function vPpl(h) {
   peopleView(h, ME, false);
@@ -318,11 +361,12 @@ function vHome(h) {
     var rec = R.p.filter(function (p) { return p && p.r > 0; }).length; k = mine.r <= 10 || rec > 1 ? 'win' : 'run';
     x = '<h2>' + esc(ME) + '　' + (ms.length > 1 ? '累計' : m + '月') + '</h2><strong class="bn n">' + mine.r + '<small>位 ／ ' + tot.length + '店</small></strong><p class="n">' + mine.p + '点' + (rec ? '　最高記録の更新 ' + rec + '項目' : '') + '</p><button class="btn pri" data-go="mine">9項目の点数を見る</button>';
     L = [rec ? m + '月は' + rec + '項目で自己最高！ この調子！' : 'まだまだ伸ばせる。ねらい目から攻めよう！', up ? 'ひとつ上の' + up.n + 'まで、あと' + (up.p - mine.p) + '点。' : 'いま先頭！ このまま走りきろう。'];
+  } else if (nowOf(ME)) { k = 'run'; var nv = nowOf(ME), gp = D.rules.items.filter(function (it, i) { var p = prog(i, s, nv[i]); return p && p.ok; }).length; x = '<h2>' + esc(ME) + '　' + nowT().replace('、の', 'の') + '</h2>' + (gp ? '<p>いいペースの項目</p><strong class="bn n">' + gp + '<small>項目</small></strong>' : '<p>自分の店の、いまの場所を見てみよう。</p>') + '<button class="btn pri" data-go="mine">9項目を見る</button>'; L = [gp ? '過去の自分より速いよ。この調子！' : 'ここからが勝負。1つだけ決めて、いこう！', 'ライバルは、過去の自分の店！', '月の途中の数字だから、上がり下がりは気にしすぎなくて大丈夫。'];
   } else { k = 'run'; x = '<h2>' + esc(ME) + '</h2><p>' + (d > 0 ? '開幕まで' : '評価期間中') + '</p>' + (d > 0 ? '<strong class="bn n">' + d + '<small>日</small></strong>' : '') + '' + (blank(s) ? '<p class="sub">12月の数字がそろうと、目標が出ます。</p><button class="btn pri" data-go="rule">ルールを見る</button>' : '<button class="btn pri" data-go="mine">目標を見る</button>'); L = ['ライバルは、過去の自分の店！', (function (t) { return t ? '平均より' + Math.round(t[0] * 100) + '%伸ばすと、1項目で成長' + t[1] + '点。' : 'まずは平均を超えよう！'; })(D.rules.rate[D.rules.rate.length - 1]), D.rules.open ? '過去最高を超えたら、さらに' + D.rules.rec + '点！' : '強みを武器に、可能性を成果に。開花せよ！']; }
   var o = '<section class="hero"><div>' + x + '</div><button class="chr" aria-label="ひとことを変える">' + (k === 'hi' ? spr('wave', 'var(--ch)') : k === 'run' ? spr('run', 'var(--ch)') : chr(k, 'ウーマ')) + '</button><p class="say" role="status"></p></section>';
   if (s) {
-    var A = aims(s), N = D.rules.open ? [] : near(s);
-    if (N.length) o += '<div class="sec"><div class="sech"><h2>自己最高まで、あと少し</h2><p>平均と過去最高の差が小さい項目です。' + esc(D.meta.base) + 'の平均と比べています。</p></div><div class="pt3">' + N.map(function (a) { var it = D.rules.items[a.i]; return '<div class="card"><h3>' + esc(it.n) + '</h3><strong class="n">' + fmt(a.i, s.best[a.i], 2) + '</strong><p class="sub n">過去最高（平均 ' + fmt(a.i, s.avg[a.i], 2) + '）</p></div>'; }).join('') + '</div></div>';
+    var nw = nowOf(ME) ? nowHome(s, nowOf(ME)) : '', A = nw ? [] : aims(s), N = nw || D.rules.open ? [] : near(s); o += nw;
+    if (N.length) o += '<div class="sec"><div class="sech"><h2>いつもの月に、あとこれだけで自己最高</h2><p>過去の平均と過去最高の差が小さい、3項目です。</p></div><div class="pt3">' + N.map(function (a) { var it = D.rules.items[a.i]; return '<div class="card"><h3>' + esc(it.n) + (it.s < 0 ? LOW : '') + '</h3><strong class="n">' + (it.s < 0 ? '−' : '＋') + dif(a.i, s.avg[a.i], s.best[a.i]) + '</strong><p class="sub n">平均 ' + fmt(a.i, s.avg[a.i], 2) + ' → 過去最高 ' + fmt(a.i, s.best[a.i], 2) + '</p></div>'; }).join('') + '</div></div>';
     if (A.length) o += '<div class="sec"><div class="sech"><h2>ねらい目の' + A.length + '項目</h2><p>過去に一度、成長' + A[0].p + '点の目標を超えたことがある項目です。</p></div><div class="pt3">' + A.map(function (a) { var it = D.rules.items[a.i]; return '<div class="card"><h3>' + esc(it.n) + '</h3><strong class="n">' + gf(a.i, a.g) + '</strong><p class="sub n">' + (it.s < 0 ? '以下' : '以上') + 'で成長' + a.p + '点（過去最高 ' + fmt(a.i, s.best[a.i]) + '）</p></div>'; }).join('') + '</div></div>';
   }
   if (D.notices.length) o += '<div class="sec"><div class="sech"><h2>お知らせ</h2><button class="go" data-go="news">すべて見る</button></div>' + noticeList(D.notices.slice(0, 1)) + '</div>';
@@ -344,9 +388,9 @@ function vRank(h) {
   if (months().length) return rankView(h, ME);
   if (V.b === undefined) V.b = 0;
   var G = gseg(V.g, '平均の実績'), bind = function () { h.onclick = function (e) { var b = e.target.closest('[data-g]'); if (b) { V.g = +b.dataset.g; vRank(h); h.querySelector('#gseg [aria-pressed=true]').focus(); } }; h.onchange = function (e) { if (e.target.id === 'isl') { V.b = +e.target.value; vRank(h); $('isl').focus(); } }; };
-  if (V.g && D.last) { h.innerHTML = '<div class="sec"><div class="sech"><h2>店舗の成長ランキング</h2><p>' + esc(D.last.t) + 'の実績が、' + esc(D.meta.base) + 'の平均からどれだけ伸びたか。開幕前の参考です。</p></div>' + NOTE + G + itemSel(V.b) + growTable(V.b, D.last.s, ME, function (n, s) { return s.avg[V.b]; }) + '</div>'; bind(); return; }
+  if (V.g && D.last) { h.innerHTML = '<div class="sec"><div class="sech"><h2>店舗の成長ランキング</h2><p>' + esc(D.last.t) + 'の実績が、' + esc(D.meta.base) + 'の平均からどれだけ伸びたか。開幕前の参考です。</p></div>' + NOTE1() + G + itemSel(V.b) + growTable(V.b, D.last.s, ME, function (n, s) { return s.avg[V.b]; }) + '</div>'; bind(); return; }
   var it = D.rules.items[V.b], a = D.stores.filter(function (s) { return s.on && s.kind !== '新店' && has(s.avg[V.b]); }).sort(function (x, y) { return it.s * (y.avg[V.b] - x.avg[V.b]); }), my = a.map(function (s) { return s.n; }).indexOf(ME), all = a.length, mx = Math.max.apply(null, a.map(function (s) { return s.avg[V.b]; })); a = a.slice(0, 10);
-  h.innerHTML = '<div class="sec"><div class="sech"><h2>順位は1月の結果から始まります</h2><p>いまは開幕前の実力。' + esc(D.meta.base) + 'の平均で、上位10店です。' + esc(D.meta.note || '') + '</p></div>' + NOTE + (D.last ? G : '') + itemSel(V.b) + (my >= 0 ? '<div class="meb"><p><b>' + esc(ME) + '</b> <strong class="n">' + (my + 1) + '</strong>位<span class="sub">' + all + '店中　' + fmt(V.b, store(ME).avg[V.b]) + '</span></p></div>' : '') + (it.s > 0 ? raceBox(a.slice(0, 8).map(function (s) { return { n: s.n, v: s.avg[V.b], t: fmt(V.b, s.avg[V.b]) }; }), ME) : '') + '<div class="card"><table class="rank"><tbody>' + a.map(function (s, j) { return '<tr class="' + (s.n === ME ? 'me' : '') + '"><td class="no n">' + (j + 1) + '</td><td><b>' + esc(s.n) + '</b></td><td class="hide" style="width:45%"><div class="pb"><i style="width:' + s.avg[V.b] / mx * 100 + '%"></i></div></td><td class="r pt n">' + fmt(V.b, s.avg[V.b]) + '</td></tr>'; }).join('') + '</tbody></table>' + (it.s < 0 ? '<p class="sub">離反率は低いほど上位です。</p>' : '') + '</div></div>';
+  h.innerHTML = '<div class="sec"><div class="sech"><h2>順位は1月の結果から始まります</h2><p>いまは開幕前の実力。' + esc(D.meta.base) + 'の平均で、上位10店です。' + esc(D.meta.note || '') + '</p></div>' + NOTE1() + (D.last ? G : '') + itemSel(V.b) + (my >= 0 ? '<div class="meb"><p><b>' + esc(ME) + '</b> <strong class="n">' + (my + 1) + '</strong>位<span class="sub">' + all + '店中　' + fmt(V.b, store(ME).avg[V.b]) + '</span></p></div>' : '') + (it.s > 0 ? raceBox(a.slice(0, 3).map(function (s) { return { n: s.n, v: s.avg[V.b], t: fmt(V.b, s.avg[V.b]) }; }), ME, my > 2 ? { n: ME, v: store(ME).avg[V.b], t: fmt(V.b, store(ME).avg[V.b]), r: my + 1 } : null) : '') + '<div class="card"><table class="rank"><tbody>' + a.map(function (s, j) { return '<tr class="' + (s.n === ME ? 'me' : '') + '"><td class="no n">' + (j + 1) + '</td><td><b>' + esc(s.n) + '</b></td><td class="hide" style="width:45%"><div class="pb"><i style="width:' + s.avg[V.b] / mx * 100 + '%"></i></div></td><td class="r pt n">' + fmt(V.b, s.avg[V.b]) + '</td></tr>'; }).join('') + '</tbody></table>' + (it.s < 0 ? '<p class="sub">離反率は低いほど上位です。</p>' : '') + '</div></div>';
   bind(); race(h);
 }
 function picker(me) { if (me === undefined) me = ME; return '<label style="flex:0 1 260px">店舗<select id="pick"><option value="">選んでください</option>' + D.stores.filter(function (s) { return s.on; }).map(function (s) { return '<option' + (s.n === me ? ' selected' : '') + '>' + esc(s.n) + '</option>'; }).join('') + '</select></label>'; }
@@ -362,18 +406,20 @@ function track(i, s, v) {
   return h + '</div>';
 }
 function vMine(h) {
-  var s = store(ME), ms = months(), m = D.months[V.mm] ? V.mm : ms[ms.length - 1], R = s && m && D.months[m].s[ME];
+  var s = store(ME), ms = months(), nv = nowOf(ME), on = nv && !D.months[V.mm], m = D.months[V.mm] ? V.mm : ms[ms.length - 1], R = s && m && D.months[m].s[ME];
   var x = '<div class="sec"><div class="sech">' + picker() + '<p style="align-self:flex-end">' + (s ? '' : '店舗を選ぶと、9項目の目標が出ます。次からは自動で開きます。') + '</p></div>';
-  if (s && blank(s) && !(R && has(R.t))) x += '<div class="card"><h3 style="font-size:17px">' + esc(s.n) + 'の目標は、12月の数字がそろってから出ます</h3><p>オープンしたばかりで、比べる過去の記録がまだありません。それまでは、ルールの画面を見ておいてください。</p></div>';
+  if (s && nv && ms.length) x += '<div class="seg" style="margin-bottom:12px">' + ms.map(function (q) { return '<button data-mm="' + q + '" aria-pressed="' + (!on && q === m) + '">' + q + '月</button>'; }).join('') + '<button data-mm="now" aria-pressed="' + !!on + '">' + D.now.m + '月' + (D.now.e < 1 ? '（途中）' : '') + '</button></div>';
+  if (s && on) x += nowMine(s, nv);
+  else if (s && blank(s) && !(R && has(R.t))) x += '<div class="card"><h3 style="font-size:17px">' + esc(s.n) + 'の目標は、12月の数字がそろってから出ます</h3><p>オープンしたばかりで、比べる過去の記録がまだありません。それまでは、ルールの画面を見ておいてください。</p></div>';
   else if (s) {
     var K = R && D.months[m].k && D.months[m].k[ME]; if (K) s = { n: s.n, kind: s.kind, avg: K.slice(0, 9), best: K.slice(9) };
-    if (ms.length > 1) x += '<div class="seg" style="margin-bottom:12px">' + ms.map(function (q) { return '<button data-mm="' + q + '" aria-pressed="' + (q === m) + '">' + q + '月</button>'; }).join('') + '</div>';
+    if (ms.length > 1 && !nv) x += '<div class="seg" style="margin-bottom:12px">' + ms.map(function (q) { return '<button data-mm="' + q + '" aria-pressed="' + (q === m) + '">' + q + '月</button>'; }).join('') + '</div>';
     if (R && has(R.t)) x += '<div class="card big"><div><span class="sub">' + m + '月の合計</span><strong class="n">' + R.t + '<small>点</small></strong></div><div><span class="sub">順位</span><strong class="n">' + R.r + '<small>位</small></strong></div><div><span class="sub">最高記録の更新</span><strong class="n">' + R.p.filter(function (p) { return p && p.r > 0; }).length + '<small>項目</small></strong></div></div>';
     x += '<div class="sech"><h2>' + esc(s.n) + 'の9項目</h2><p>' + (s.kind === '新店' ? 'オープンしたばかりの店です。12月の数字がそろうと、それを基準に目標が出ます。' : R ? m + '月の実績と、もらえた点数です。' : '比べる相手は過去の自分の店。' + (D.rules.open ? '平均から伸ばすほど点が付き、過去最高を超えるとさらに' + D.rules.rec + '点です。' : '平均からどれだけ伸ばせるか、過去最高を超えられるかに挑戦しよう。') + '平均は' + esc(D.meta.base) + 'です。' + esc(D.meta.note || '')) + '</p></div><div class="lg sub"><span><i class="a"></i>過去平均</span>' + (D.rules.open ? '<span><i class="b"></i>点が付く目盛り</span>' : '') + '<span><i class="c"></i>過去最高</span>' + (R ? '<span><i class="d"></i>実績</span>' : '') + '</div><div class="its">' +
       D.rules.items.map(function (it, i) {
         var av = s.avg[i], be = s.best[i], p = R && R.p[i], v = R ? R.a[i] : null, st = steps(i), l = st[st.length - 1];
-        var o = '<article class="card"><div class="it"><h3>' + esc(it.n) + '</h3>';
-        if (p && has(p.t)) o += '<p class="gl"><span class="sub">実績</span> <b class="n">' + fmt(i, v, 2) + '</b> <strong class="n">' + p.t + '点</strong></p>'; else if (has(av) && av && l) o += '<p class="gl"><span class="sub">成長' + l[1] + '点の目標</span> <b class="n">' + gf(i, goal(i, av, l[0])) + '</b></p>'; else if (!D.rules.open && has(av) && has(be)) o += '<p class="gl"><span class="sub">最高まで</span> <b class="n">' + (it.s < 0 ? '−' : '＋') + (av ? Math.round(Math.abs(be / av - 1) * 100) + '%' : '—') + '</b></p>'; else o += '<p class="gl sub">' + (D.rules.open && av === 0 ? '過去平均が0のため、成長の点は付きません' : '過去の記録なし') + '</p>';
+        var o = '<article class="card"><div class="it"><h3>' + esc(it.n) + (it.s < 0 ? LOW : '') + '</h3>';
+        if (p && has(p.t)) o += '<p class="gl"><span class="sub">実績</span> <b class="n">' + fmt(i, v, 2) + '</b> <strong class="n">' + p.t + '点</strong></p>'; else if (has(av) && av && l) o += '<p class="gl"><span class="sub">成長' + l[1] + '点の目標</span> <b class="n">' + gf(i, goal(i, av, l[0])) + '</b></p>'; else if (!D.rules.open && has(av) && has(be)) o += '<p class="gl"><span class="sub">最高まで</span> <b class="n">' + (it.s < 0 ? '−' : '＋') + dif(i, av, be) + '</b></p>'; else o += '<p class="gl sub">' + (D.rules.open && av === 0 ? '過去平均が0のため、成長の点は付きません' : '過去の記録なし') + '</p>';
         o += '</div>' + track(i, s, v) + '<p class="sub n">平均 ' + fmt(i, av) + '　過去最高 ' + fmt(i, be) + '</p>';
         if (has(av) && av) o += '<p class="sub n">' + st.filter(function (q, j) { return !st[j + 1] || gf(i, goal(i, av, q[0])) !== gf(i, goal(i, av, st[j + 1][0])); }).map(function (q) { return '<span class="nb">' + gf(i, goal(i, av, q[0])) + (it.s < 0 ? '以下' : '以上') + 'で' + q[1] + '点</span>'; }).join('　') + '</p>';
         if (p && has(p.t)) o += '<p class="n" style="font-size:14px">基準達成 ' + (it.tiers.length ? p.b : '—') + '　成長 ' + (has(p.u) ? p.u : '—') + '　最高記録 ' + (has(p.r) ? p.r : '—') + '</p>';
@@ -390,7 +436,7 @@ function vRule(h) {
   h.innerHTML = '<div class="sec">' + NOTE + '<div class="mini">' + chr('think') + '<div><h2 style="font-size:21px">1項目100点、9項目で月' + n * 100 + '点</h2><p class="sub">1月から3月まで毎月集計し、合計で競います。</p></div></div><div class="card"><div class="bars"><div style="flex:25" class="x1"><b class="n">25</b>点<br>基準達成</div><div style="flex:45" class="x2"><b class="n">' + (100 - 25 - r.rec) + '</b>点<br>成長</div><div style="flex:30" class="x3"><b class="n">' + r.rec + '</b>点<br>最高記録</div></div><table style="margin-top:14px"><tbody><tr><td><b>基準達成</b></td><td>全店共通の基準を超えたら付く点</td></tr><tr><td><b>成長</b></td><td>自分の店の過去平均（' + esc(D.meta.base) + '）から、どれだけ伸びたか</td></tr><tr><td><b>最高記録</b></td><td>自分の店の過去最高を超えたら付く点（同じ数字は対象外）</td></tr></tbody></table></div></div>' +
     '<div class="sec"><div class="sech"><h2>成長の点数</h2><p>大きい店も小さい店も、伸びた割合で同じ点です。</p></div><div class="card"><table><thead><tr><th>伸び率</th><th class="r">点数</th></tr></thead><tbody>' + r.rate.filter(function (x) { return x[1] > 0; }).map(function (x) { return '<tr><td>' + Math.round(x[0] * 100) + '%以上</td><td class="r n"><b>' + x[1] + '点</b></td></tr>'; }).join('') + '</tbody></table>' + r.items.filter(function (x) { return x.mode !== '伸び率'; }).map(function (x) { return '<p class="sub">' + esc(x.n) + 'は、' + r.pt.filter(function (q) { return q[1] > 0; }).map(function (q) { return Math.round(q[0] * 100) + 'ポイント以上の上昇で' + q[1] + '点'; }).join('、') + '（調整中）。</p>'; }).join('') + '<p class="sub">離反率は、下がるほど成長の点が付きます。</p>' + '</div></div>' +
     '<div class="sec"><div class="sech"><h2>基準達成の点数</h2><p>数字は調整中です。決まりしだい、ここに反映されます。</p></div><div class="card"><table><tbody>' + r.items.map(function (x, i) { return '<tr><td><b>' + esc(x.n) + '</b></td><td>' + (x.tiers.length ? x.tiers.map(function (t) { return fmt(i, t[0]) + (x.s < 0 ? '以下' : '以上') + '：' + t[1] + '点'; }).join('<br>') : '<span class="sub">準備中</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
-    '<div class="sec"><div class="sech"><h2>何点になるか試す</h2><p>いまの設定での目安です。確定した点数ではありません。ここで店を変えても、自分の店は変わりません。</p></div><div class="card"><div class="fm">' + picker() + '<label>項目<select id="ci">' + r.items.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label><label><span id="cl" style="margin:0"></span><input id="cv" type="number" inputmode="decimal" step="any"></label></div><p id="co" aria-live="polite" style="margin-top:14px;font-size:17px"></p></div></div>';
+    '<div class="sec"><div class="sech"><h2>何点になるか試す</h2><p>いまの設定での目安です。確定した点数ではありません。ここで店を変えても、自分の店は変わりません。</p></div><div class="card"><div class="fm">' + picker() + '<label>項目<select id="ci">' + r.items.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label><label><span id="cl" style="margin:0"></span><input id="cv" type="number" inputmode="decimal" step="any"></label></div><p id="co" aria-live="polite" style="margin-top:14px;font-size:17px"></p></div>' + SN + '</div>';
   function c() {
     var i = +$('ci').value, it = r.items[i], s = store($('pick').value), raw = $('cv').value;
     $('cl').textContent = '月の実績（' + it.u + '）';
@@ -407,7 +453,7 @@ function ruleSoon(h) {
   h.innerHTML = '<div class="sec">' + NOTE + '<div class="mini">' + chr('think') + '<div><h2 style="font-size:21px">比べる相手は、過去の自分たち</h2><p class="sub">1月から3月までの3か月間。店舗の規模や経験年数だけでは決まりません。</p></div></div>' +
     '<div class="card"><table><tbody><tr><td style="white-space:nowrap"><b>基準達成</b></td><td>決められた基準に届いたか</td></tr><tr><td><b>成長率</b></td><td>過去の平均（' + esc(D.meta.base) + '）から、どれだけ伸びたか</td></tr><tr><td><b>最高記録</b></td><td>これまでの最高記録を超えたか</td></tr></tbody></table>' + (D.meta.note ? '<p class="sub">' + esc(D.meta.note) + '。</p>' : '') + '</div></div>' +
     '<div class="sec"><div class="sech"><h2>評価するのは9項目</h2></div><div class="two" style="row-gap:12px"><div class="card"><h3>店舗と個人の両方で見る</h3>' + L(B) + '</div><div class="card"><h3>店舗だけで見る</h3>' + L(S) + '</div></div></div>' +
-    '<div class="sec"><div class="card"><h3>配点は、最終調整中です</h3><p>何点付くかは、決まりしだいこの画面でお知らせします。わからないことは相談箱から聞いてください。</p><button class="btn" data-go="ask">相談箱を開く</button></div></div>'; go(h);
+    '<div class="sec"><div class="card"><h3>' + (new Date() < new Date(2027, 0, 7) ? '配点は、1月6日の会議で決めます' : '配点は、最終調整中です') + '</h3><p>何点付くかは、決まりしだいこの画面でお知らせします。わからないことは相談箱から聞いてください。</p><button class="btn" data-go="ask">相談箱を開く</button></div>' + SN + '</div>'; go(h);
 }
 function vNews(h) {
   V.nt = V.nt || 'n';
