@@ -84,6 +84,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-size:13px;color
 a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;color:var(--ink);text-decoration:none}
 .rank th{white-space:nowrap}
 .sp1{width:1px;background:var(--line2);margin:6px 6px}
+
+.chp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.chp span{border:1px solid var(--line2);border-radius:8px;padding:4px 10px;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}.chp b{margin-left:4px}.gtb td,.gtb th{white-space:nowrap;padding:8px 3px}@media(max-width:480px){.gtb{font-size:14px}.gtb th:first-child,.gtb td:first-child{padding-left:0}}#co .r{white-space:nowrap}.gtb td:first-child,.gtb th:first-child{position:sticky;left:0;background:var(--card)}.stg summary{font-size:14px;min-height:44px;display:flex;align-items:center;color:var(--sub);cursor:pointer}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}.big strong{display:block;font-size:clamp(28px,7vw,44px);line-height:1.15}.big small{font-size:15px}
 .its{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .it{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.it h3{font-size:16px;flex:1}.gl b{font-size:22px}.gl strong{background:var(--goldsoft);color:var(--gold);border-radius:6px;padding:2px 8px;font-size:18px}
@@ -134,19 +136,48 @@ function amt(i, d, one) {
 }
 function dif(i, a, b) { return amt(i, D.rules.items[i].u === '%' ? (Math.round(b * 1000) - Math.round(a * 1000)) / 1000 : b - a, 1); }
 var LOW = ' <span class="tag">低いほど良い</span>';
-function step(t, g) { var p = 0; t.forEach(function (x) { if (g >= x[0] && x[1] > p) p = x[1]; }); return p; }
 function score(i, v, avg, best) {
-  var it = D.rules.items[i], s = it.s, o = { g: null, b: 0, u: null, r: null };
   if (!has(v)) return null;
-  for (var k = 0; k < it.tiers.length; k++) if (s * v >= s * it.tiers[k][0]) { o.b = it.tiers[k][1]; break; }
-  if (has(avg) && (avg || it.mode !== '伸び率')) { o.g = Math.round((it.mode === '伸び率' ? s * (v / avg - 1) : s * (v - avg)) * 1e6) / 1e6; o.u = step(it.mode === '伸び率' ? D.rules.rate : D.rules.pt, o.g); }
-  if (has(best)) o.r = s * v > s * best ? D.rules.rec : 0;
+  var it = D.rules.items[i], s = it.s, R6 = function (x) { return Math.round(x * 1e6) / 1e6; }, ok = has(avg) && avg > 0, o = { g: null, b: 0, u: null, r: null, bi: 0, ui: 0 };
+  var x = it.rel ? (ok ? R6(v / avg) : null) : v, n = function (L, f) { var c = 0; L.forEach(function (q) { if (f(q[0])) c++; }); return c; }, p = function (L, c) { return c ? L[c - 1][1] : 0; };
+  if (x !== null) o.bi = n(it.tiers, function (q) { return it.rel ? x >= q : s * x >= s * q - 1e-9; }); o.b = p(it.tiers, o.bi); if (!ok) o.k = 1;
+  if (ok) {
+    o.g = R6(it.mode === '伸び率' ? s * (v / avg - 1) : s * (v - avg)); o.ui = n(it.gt, function (q) { return o.g >= q; }); o.u = p(it.gt, o.ui);
+    if (has(it.hl) && s * avg >= s * it.hl - 1e-9 && s * v >= s * it.hl - 1e-9) { o.h = R6(s * (v - avg)) >= 0 ? 2 : 1; o.u = Math.max(o.u, D.rules.hp[o.h - 1]); }
+    if (has(best)) { var d = R6(s * (v - best)); o.rc = d > 0 ? 2 : d === 0 ? 1 : 0; o.r = d > 0 ? D.rules.rec : d === 0 ? D.rules.same : 0; }
+  }
   o.t = o.b + (o.u || 0) + (o.r || 0);
   return o;
 }
 function goal(i, avg, g) { var it = D.rules.items[i]; if (!has(avg) || (!avg && it.mode === '伸び率')) return null; return it.mode === '伸び率' ? avg * (1 + it.s * g) : avg + it.s * g; }
-function steps(i) { return (D.rules.items[i].mode === '伸び率' ? D.rules.rate : D.rules.pt).filter(function (x) { return x[1] > 0; }); }
-function gtx(i, g) { return D.rules.items[i].mode === '伸び率' ? Math.round(g * 100) + '%' : Math.round(g * 100) + 'ポイント'; }
+function steps(i) { return D.rules.items[i].gt.filter(function (x) { return x[1] > 0; }); }
+function gtx(i, g) { var it = D.rules.items[i], r = it.mode !== '伸び率'; return g < .001 ? '0%超' : (r ? (it.s < 0 ? '−' : '＋') : '') + Math.round(g * 100) + '%'; }
+function ttx(i, t) { return D.rules.items[i].rel ? Math.round(t * 100) + '%以上' : fmt(i, t) + (D.rules.items[i].s < 0 ? '以下' : '以上'); }
+function pMax(k) { var it = D.rules.items[0], b = it.tiers[it.tiers.length - 1][1], g = it.gt[it.gt.length - 1][1]; return k === 0 ? b : k === 1 ? g : b + g + D.rules.rec; }
+var P4 = [1, 2, 4, 5];
+/** 評価ルール。pt：配点も出す（運営用と、配点を公開したとき） */
+function ruleHtml(pt) {
+  var r = D.rules, I = r.items, mb = pMax(0), mg = pMax(1), dot = '<b aria-label="対象">●</b>', chips = function (i) { return '<div class="chp">' + I[i].tiers.map(function (t) { return '<span>' + ttx(i, t[0]).replace(/以上|以下/, '') + (pt ? ' <b>' + t[1] + '点</b>' : '') + '</span>'; }).join('') + '</div>'; }, sec = function (t, s, b) { return '<div class="sec"><div class="sech"><h2>' + t + '</h2>' + (s ? '<p>' + s + '</p>' : '') + '</div>' + b + '</div>'; };
+  var o = sec('毎月、項目ごとに3つを足し算', '1月から3月まで毎月評価して、合計します。比べるのは、' + esc(D.meta.base) + 'の8か月の平均と最高です。', '<div class="card"><table><tbody>' + [['① 基準達成', '決まった区切りや、過去の平均に届いたか', mb], ['② 成長率', '過去の平均から、どれだけ伸びたか', mg], ['③ 最高記録', '過去最高に並んだか、超えたか', r.rec]].map(function (x) { return '<tr><td style="white-space:nowrap"><b>' + x[0] + '</b></td><td>' + x[1] + '</td>' + (pt ? '<td class="r n" style="white-space:nowrap">最大<b>' + x[2] + '点</b></td>' : '') + '</tr>'; }).join('') + '</tbody></table>' + (pt ? '<p class="sub">1項目・1か月で最大' + pMax() + '点。3つは足し算。それぞれの中では、一番高い段階だけを使います。</p>' : '') + (D.meta.note ? '<p class="sub">' + esc(D.meta.note) + '</p>' : '') + '</div>');
+  o += sec('評価する項目', '店舗は9項目、個人は4項目です。', '<div class="card"><table><thead><tr><th>項目</th><th>良い方向</th><th class="r">店舗</th><th class="r">個人</th></tr></thead><tbody>' + I.map(function (x, i) { return '<tr><td><b>' + esc(x.n) + '</b></td><td>' + (x.s < 0 ? '低い' : '高い') + '</td><td class="r">' + dot + '</td><td class="r">' + (P4.indexOf(i) >= 0 ? dot : i || !pt ? '—' : '検討中') + '</td></tr>'; }).join('') + '</tbody></table></div>');
+  o += sec('① 基準達成' + (pt ? '（最大' + mb + '点）' : ''), '区切りに届けば評価。高い区切りほど高い評価です。', '<div class="card"><h3>生産性（この金額以上）</h3>' + chips(0) + '<h3>新規成約率（この率以上）</h3>' + chips(4) + '<h3>離反率（この率以下。低いほど良い）</h3>' + chips(7) + '<h3>ほかの6項目（過去平均の何%できたか・以上）</h3>' + chips(1) + '<p class="sub">' + I.filter(function (x) { return x.rel; }).map(function (x) { return esc(x.n); }).join('・') + '。例：平均600人の店が今月576人なら、576÷600＝96%で「95%以上」。</p></div>');
+  o += sec('② 成長率' + (pt ? '（最大' + mg + '点）' : ''), '右の段階ほど高い評価です。', '<div class="card scroll"><table class="gtb"><thead><tr><th>項目</th>' + I[0].gt.map(function (t, j) { return '<th class="r">' + (pt ? t[1] + '点' : '段階' + (j + 1)) + '</th>'; }).join('') + '</tr></thead><tbody>' + I.map(function (x, i) { return '<tr><td><b>' + esc(x.n) + '</b>' + (x.mode === '伸び率' ? '' : '<br><span class="sub">率の差</span>') + '</td>' + x.gt.map(function (t) { return '<td class="r n">' + gtx(i, t[0]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div><p class="sub">各数字以上で、その段階になります。金額・人数・枚数は（今月−平均）÷平均。成約率と離反率は率の差で見ます（例：35%→45%は＋10%、25%→19%は−6%）。</p>');
+  o += sec('③ 最高記録' + (pt ? '（最大' + r.rec + '点）' : ''), esc(D.meta.base) + 'の、いちばん良かった月と比べます。期間中は変わりません。', '<div class="card"><table><tbody>' + [['届かない', 0], ['同じ記録', r.same], ['更新（少しでも超えればOK）', r.rec]].map(function (x) { return '<tr><td>' + x[0] + '</td>' + (pt ? '<td class="r n"><b>' + x[1] + '点</b></td>' : '') + '</tr>'; }).join('') + '</tbody></table><p class="sub">離反率は、過去でいちばん低い率と比べます。</p></div>');
+  o += sec('高い成果を続けるのも評価（高水準維持）', '過去の平均も今月も高水準なら、伸びが小さくても②を保証します。', '<div class="card"><table><tbody>' + [0, 4, 7].map(function (i) { return '<tr><td><b>' + esc(I[i].n) + '</b></td><td class="r n">' + ttx(i, I[i].hl) + '</td></tr>'; }).join('') + '</tbody></table>' + (pt ? '<p>平均も今月も高水準：②は最低<b>' + r.hp[0] + '点</b>。さらに平均と同じか、良くなった：最低<b>' + r.hp[1] + '点</b>。</p><p class="sub">ふつうの成長の点とくらべて、高いほうを使います（足しません）。</p>' : '<p class="sub">平均と同じか良くなっていれば、保証が上がります。</p>') + '</div>');
+  return o;
+}
+/** 数字を入れて、どこまで届くかを試す */
+function calcHtml(p) { return '<div class="sec"><div class="sech"><h2>数字を入れて試す</h2><p>確定した結果ではありません。ここで店を変えても、記録は変わりません。</p></div><div class="card"><div class="fm">' + p + '<label>項目<select id="ci">' + D.rules.items.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label><label><span id="cl" style="margin:0"></span><input id="cv" type="number" inputmode="decimal" step="any"></label></div><div id="co" aria-live="polite" style="margin-top:14px;font-size:17px"></div></div></div>'; }
+function calcBind(h, pt) {
+  function c() {
+    var i = +$('ci').value, it = D.rules.items[i], s = store($('pick').value), raw = $('cv').value, W = $('co'); $('cl').textContent = '月の実績（' + it.u + '）';
+    if (raw !== '' && (+raw < 0 || (it.u === '%' && +raw > 100))) { W.textContent = it.u === '%' ? '0から100の間で入れてください。' : '0以上の数字を入れてください。'; return; }
+    if (!s) { W.textContent = '店舗を選んでください。'; return; } if (raw === '') { W.textContent = '平均は' + fmt(i, s.avg[i]) + '、過去最高は' + fmt(i, s.best[i]) + 'です。'; return; }
+    var v = +raw / (it.u === '%' ? 100 : 1), o = score(i, v, s.avg[i], s.best[i]), T = it.tiers, nx = T[o.bi], row = function (a, b, p) { return '<tr><td style="white-space:nowrap"><b>' + a + '</b></td><td>' + b + '</td>' + (pt ? '<td class="r n"><b>' + p + '点</b></td>' : '') + '</tr>'; }, no = '比べる記録がないため、運営で審議します';
+    W.innerHTML = (pt ? '<b class="n" style="font-size:28px">' + o.t + '点</b>' : '') + '<table><tbody>' + row('① 基準達成', it.rel && o.k ? no : (o.bi ? '「' + ttx(i, T[o.bi - 1][0]) + '」を達成' : 'まだ届いていません') + (nx ? '。次は' + ttx(i, nx[0]) : '。いちばん上の区切りです'), o.b) + row('② 成長率', o.k ? no : gtxt(i, o.g).replace('ポイント', '%（率の差）') + '　' + (o.ui ? '段階' + o.ui : '段階1に届いていません') + (o.h ? '。高水準維持の保証あり' : ''), o.u || 0) + row('③ 最高記録', o.k || !has(o.rc) ? no : ['届いていません', '同じ記録', '更新！'][o.rc], o.r || 0) + '</tbody></table>';
+  }
+  h.addEventListener('input', c); h.addEventListener('change', c); c();
+}
 function months() { return Object.keys(D.months).sort(); }
 function store(n) { return D.stores.filter(function (s) { return s.n === n; })[0]; }
 function sums() {
@@ -267,7 +298,7 @@ function postView(h, a, adm) {
 function say(t) { var e = document.createElement('div'); e.className = 'msg'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2600); }
 function mem(k, v) { try { if (v === undefined) return localStorage.getItem('ub_' + k); if (v === null) localStorage.removeItem('ub_' + k); else localStorage.setItem('ub_' + k, v); } catch (e) { } return null; }
 function days(s) { var p = String(s).split(/[\/-]/), t = new Date(); return Math.round((new Date(+p[0], p[1] - 1, +p[2]) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
-var IC = { more: '<path d="M5 7h14M5 12h14M5 17h14"/>', home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>', rank: '<path d="M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10"/>', mine: '<path d="M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6"/>', rule: '<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 11h6M9.5 15h6"/>', news: '<path d="M4 10v5h3l7 4V6l-7 4z"/><path d="M17.5 9.5a4 4 0 0 1 0 6"/>', mtg: '<path d="M5 6h14v13H5zM5 10h14M9 3.5v4M15 3.5v4"/>', now: '<path d="M4 13a8 8 0 1 1 16 0"/><path d="M12 13l4-4M4 18h16"/>', base: '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>', ppl: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.5A6 6 0 0 1 21 20"/>', ask: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>', card: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 11h4v4H7zM14 11h4M14 15h4"/>', log: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>', prep: '<path d="M5 7l2 2 3-4M5 16l2 2 3-4M13 7h7M13 16h7"/>' };
+var IC = { sec: '<path d="M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.500l-5.400 2.900 1.200-6L3.400 9.300l6-.7z"/>', pt: '<path d="M5 4h14v16H5z"/><path d="M8.500 9h7M8.500 13h7M8.500 17h4"/>', more: '<path d="M5 7h14M5 12h14M5 17h14"/>', home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>', rank: '<path d="M5 20v-7h4v7M10 20V5h4v15M15 20v-10h4v10"/>', mine: '<path d="M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6"/>', rule: '<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 11h6M9.5 15h6"/>', news: '<path d="M4 10v5h3l7 4V6l-7 4z"/><path d="M17.5 9.5a4 4 0 0 1 0 6"/>', mtg: '<path d="M5 6h14v13H5zM5 10h14M9 3.5v4M15 3.5v4"/>', now: '<path d="M4 13a8 8 0 1 1 16 0"/><path d="M12 13l4-4M4 18h16"/>', base: '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>', ppl: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M15.5 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.5A6 6 0 0 1 21 20"/>', ask: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>', card: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 11h4v4H7zM14 11h4M14 15h4"/>', log: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>', prep: '<path d="M5 7l2 2 3-4M5 16l2 2 3-4M13 7h7M13 16h7"/>' };
 function head(t) {
   var c = '', d = days(D.meta.start), e = days(D.meta.end);
   if (d > 0) c = '開幕まで<strong class="n">' + d + '</strong>日'; else if (e >= 0) c = '残り<strong class="n">' + (e + 1) + '</strong>日'; else if (D.meta.day && days(D.meta.day) >= 0) c = '表彰式まで<strong class="n">' + days(D.meta.day) + '</strong>日';
@@ -299,13 +330,15 @@ function wait(on) {
   setTimeout(function () { var p = e.querySelector('p'); if (p) p.textContent = '混み合っているようです。このまま少しお待ちください…'; }, 9000);
 }
 function login(title, fn, key, start, once) {
+  var keep = fn === 'getAdmin';
   function form(m) {
     $('app').hidden = true; $('gate').hidden = false;
-    $('gate').innerHTML = '<div class="login"><div class="top"><img class="l" src="' + LOGO + '" alt="UMA 25">' + spr('wave', '150px') + '</div><form><h1 style="font-size:20px">' + title + '</h1><label>合言葉<input id="pw" type="password" autocomplete="current-password" autocapitalize="none" required></label><p class="err" role="alert">' + esc(m || '') + '</p><button class="btn pri">開く</button></form></div>';
-    $('gate').querySelector('form').onsubmit = function (e) { e.preventDefault(); this.querySelector('button').disabled = true; go($('pw').value.trim()); };
+    $('gate').innerHTML = '<div class="login"><div class="top"><img class="l" src="' + LOGO + '" alt="UMA 25">' + spr('wave', '150px') + '</div><form><h1 style="font-size:20px">' + title + '</h1><label>合言葉<input id="pw" type="password" autocomplete="current-password" autocapitalize="none" required></label>' + (keep ? '<label class="ck"><input type="checkbox" id="kp1"><span>次から入力しない<br><span class="sub">自分だけが使うスマホ・パソコンのときだけ。90日で切れます</span></span></label>' : '') + '<p class="err" role="alert">' + esc(m || '') + '</p><button class="btn pri">開く</button></form></div>';
+    $('gate').querySelector('form').onsubmit = function (e) { e.preventDefault(); this.querySelector('button').disabled = true; if (keep) once = !$('kp1').checked; go($('pw').value.trim()); };
   }
   LOAD = function () { return again(fn, [CODE]); };
-  function go(p) { wait(1); again(fn, [p]).then(function (d) { wait(0); CODE = p; AT = new Date(); if (AUTOIN && !LMS) LMS = performance.now(); if (key && !once) mem(key, p); $('gate').hidden = true; $('app').hidden = false; start(d); }).catch(function (e) { wait(0); var m = String(e.message || e); if (key && /合言葉|カード/.test(m)) mem(key, null); form((/合言葉|カード|止めています/.test(m) ? m : '混み合っているか、通信できません。少し待って、もう一度押してください。').replace(/^.*Error: /, '')); }); }
+  function go(p) { wait(1); again(fn, [p]).then(function (d) { wait(0); CODE = p; AT = new Date(); if (AUTOIN && !LMS) LMS = performance.now(); if (key && !once) { mem(key, p); if (keep && !AUTOIN) mem(key + 't', String(Date.now())); } $('gate').hidden = true; $('app').hidden = false; start(d); }).catch(function (e) { wait(0); AUTOIN = 0; var m = String(e.message || e); if (key && /合言葉が違|合言葉では開け|このカード|番号がちが/.test(m)) mem(key, null); form((/合言葉|カード|止めています/.test(m) ? m : '混み合っているか、通信できません。少し待って、もう一度押してください。').replace(/^.*Error: /, '')); }); }
+  if (keep && !(Date.now() - mem(key + 't') < 7776e6)) mem(key, null);
   var s = once || key && mem(key); if (s) { AUTOIN = 1; go(s); } else form();
 }
 var AUTOIN = 0, LMS = 0;
@@ -461,7 +494,7 @@ function vHome(h) {
     x = '<h2>' + esc(ME) + '　' + (ms.length > 1 ? '累計' : m + '月') + '</h2><strong class="bn n">' + mine.r + '<small>位 ／ ' + tot.length + '店</small></strong><p class="n">' + mine.p + '点' + (rec ? '　最高記録の更新 ' + rec + '項目' : '') + '</p><button class="btn pri" data-go="mine">9項目の点数を見る</button>';
     L = [rec ? m + '月は' + rec + '項目で自己最高！ この調子！' : 'まだまだ伸ばせる。ねらい目から攻めよう！', up ? 'ひとつ上の' + up.n + 'まで、あと' + (up.p - mine.p) + '点。' : 'いま先頭！ このまま走りきろう。'];
   } else if (nowOf(ME)) { k = 'run'; var nv = nowOf(ME), gn = D.rules.items.filter(function (it, i) { var p = prog(i, s, nv[i]); return p && p.ok && !(D.now.f || {})[ME] && !late(D.now.u, ''); }).map(function (it) { return it.n; }), gp = gn.length; x = '<h2>' + esc(ME) + '　' + nowT().replace('、の', 'の') + '</h2>' + '<p>' + (gp ? '<b>' + esc(gn.join('・')) + '</b>が、今日までの目安に届いています。' : '自分の店の、いまの場所を見てみよう。') + '</p>' ; L = [gp ? '今日までの目安に届いた項目があるよ。この調子！' : 'ここからが勝負。1つだけ決めて、いこう！', 'ライバルは、過去の自分の店！', '月の途中の数字だから、上がり下がりは気にしすぎなくて大丈夫。'];
-  } else { k = 'run'; x = '<h2>' + esc(ME) + '</h2><p>' + (d > 0 ? '開幕まで' : '評価期間中') + '</p>' + (d > 0 ? '<strong class="bn n">' + d + '<small>日</small></strong>' : '') + '' + (blank(s) ? '<p class="sub">12月の数字がそろうと、目標が出ます。</p><button class="btn pri" data-go="rule">ルールを見る</button>' : '<button class="btn pri" data-go="mine">目標を見る</button>'); L = ['ライバルは、過去の自分の店！', (function (t) { return t ? '平均より' + Math.round(t[0] * 100) + '%伸ばすと、1項目で成長' + t[1] + '点。' : 'まずは平均を超えよう！'; })(D.rules.rate[D.rules.rate.length - 1]), D.rules.open ? '過去最高を超えたら、さらに' + D.rules.rec + '点！' : '強みを武器に、可能性を成果に。開花せよ！']; }
+  } else { k = 'run'; x = '<h2>' + esc(ME) + '</h2><p>' + (d > 0 ? '開幕まで' : '評価期間中') + '</p>' + (d > 0 ? '<strong class="bn n">' + d + '<small>日</small></strong>' : '') + '' + (blank(s) ? '<p class="sub">12月の数字がそろうと、目標が出ます。</p><button class="btn pri" data-go="rule">ルールを見る</button>' : '<button class="btn pri" data-go="mine">目標を見る</button>'); L = ['ライバルは、過去の自分の店！', 'まずは平均を超えよう！', D.rules.open ? '過去最高を超えたら、さらに' + D.rules.rec + '点！' : '強みを武器に、可能性を成果に。開花せよ！']; }
   var o = '<section class="hero' + (nowOf(ME) && !(R && has(R.t)) ? ' hs' : '') + '"><div>' + x + '</div><button class="chr" aria-label="ひとことを変える">' + (k === 'hi' ? spr('wave', 'var(--ch)') : k === 'run' ? spr('run', 'var(--ch)') : chr(k, 'ウーマ')) + '</button><p class="say" role="status"></p></section>';
   if (s) {
     var n1 = nowOf(ME) ? stale(ME) + asa(s, nowOf(ME)) : '', n2 = n1 && nowHome(s, nowOf(ME)), nw = n1 + n2, A = nw ? [] : aims(s), N = nw || D.rules.open ? [] : near(s); o = nw && !(R && has(R.t)) ? n1 + o + n2 : o + nw;
@@ -522,6 +555,7 @@ function vMine(h) {
         var o = '<article class="card"><div class="it"><h3>' + esc(it.n) + (it.s < 0 ? LOW : '') + '</h3>';
         if (p && has(p.t)) o += '<p class="gl"><span class="sub">実績</span> <b class="n">' + fmt(i, v, 2) + '</b> <strong class="n">' + p.t + '点</strong></p>'; else if (has(av) && av && l) o += '<p class="gl"><span class="sub">成長' + l[1] + '点の目標</span> <b class="n">' + gf(i, goal(i, av, l[0])) + '</b></p>'; else if (!D.rules.open && has(av) && has(be)) o += '<p class="gl"><span class="sub">最高まで</span> <b class="n">' + (it.s < 0 ? '−' : '＋') + dif(i, av, be) + '</b></p>'; else o += '<p class="gl sub">' + (D.rules.open && av === 0 ? '過去平均が0のため、成長の点は付きません' : '過去の記録なし') + '</p>';
         o += '</div>' + track(i, s, v) + '<p class="sub n">平均 ' + fmt(i, av) + '　過去最高 ' + fmt(i, be) + '</p>';
+        if (!D.rules.open && has(av) && av > 0) o += '<details class="stg"><summary>どこまで伸びると、どの段階？</summary><p class="n">' + it.gt.map(function (q, j) { return '<span class="nb">段階' + (j + 1) + ' <b>' + (q[0] < .001 ? '平均を超える' : gf(i, goal(i, av, q[0])) + (it.s < 0 ? '以下' : '以上')) + '</b></span>'; }).join('　') + '</p></details>';
         if (has(av) && av) o += '<p class="sub n">' + st.filter(function (q, j) { return !st[j + 1] || gf(i, goal(i, av, q[0])) !== gf(i, goal(i, av, st[j + 1][0])); }).map(function (q) { return '<span class="nb">' + gf(i, goal(i, av, q[0])) + (it.s < 0 ? '以下' : '以上') + 'で' + q[1] + '点</span>'; }).join('　') + '</p>';
         if (p && has(p.t)) o += '<p class="n" style="font-size:14px">基準達成 ' + (it.tiers.length ? p.b : '—') + '　成長 ' + (has(p.u) ? p.u : '—') + '　最高記録 ' + (has(p.r) ? p.r : '—') + '</p>';
         return o + '</article>';
@@ -532,29 +566,9 @@ function vMine(h) {
   h.onchange = function (e) { if (e.target.id === 'pick') { setMe(e.target.value); show('mine'); } };
 }
 function vRule(h) {
-  if (!D.rules.open) return ruleSoon(h);
-  var r = D.rules, n = r.items.length;
-  h.innerHTML = '<div class="sec">' + NOTE + '<div class="mini">' + chr('think') + '<div><h2 style="font-size:21px">1項目100点、9項目で月' + n * 100 + '点</h2><p class="sub">1月から3月まで毎月集計し、合計で競います。</p></div></div><div class="card"><div class="bars"><div style="flex:25" class="x1"><b class="n">25</b>点<br>基準達成</div><div style="flex:45" class="x2"><b class="n">' + (100 - 25 - r.rec) + '</b>点<br>成長</div><div style="flex:30" class="x3"><b class="n">' + r.rec + '</b>点<br>最高記録</div></div><table style="margin-top:14px"><tbody><tr><td><b>基準達成</b></td><td>全店共通の基準を超えたら付く点</td></tr><tr><td><b>成長</b></td><td>自分の店の過去平均（' + esc(D.meta.base) + '）から、どれだけ伸びたか</td></tr><tr><td><b>最高記録</b></td><td>自分の店の過去最高を超えたら付く点（同じ数字は対象外）</td></tr></tbody></table></div></div>' +
-    '<div class="sec"><div class="sech"><h2>成長の点数</h2><p>大きい店も小さい店も、伸びた割合で同じ点です。</p></div><div class="card"><table><thead><tr><th>伸び率</th><th class="r">点数</th></tr></thead><tbody>' + r.rate.filter(function (x) { return x[1] > 0; }).map(function (x) { return '<tr><td>' + Math.round(x[0] * 100) + '%以上</td><td class="r n"><b>' + x[1] + '点</b></td></tr>'; }).join('') + '</tbody></table>' + r.items.filter(function (x) { return x.mode !== '伸び率'; }).map(function (x) { return '<p class="sub">' + esc(x.n) + 'は、' + r.pt.filter(function (q) { return q[1] > 0; }).map(function (q) { return Math.round(q[0] * 100) + 'ポイント以上の上昇で' + q[1] + '点'; }).join('、') + '（調整中）。</p>'; }).join('') + '<p class="sub">離反率は、下がるほど成長の点が付きます。</p>' + '</div></div>' +
-    '<div class="sec"><div class="sech"><h2>基準達成の点数</h2><p>数字は調整中です。決まりしだい、ここに反映されます。</p></div><div class="card"><table><tbody>' + r.items.map(function (x, i) { return '<tr><td><b>' + esc(x.n) + '</b></td><td>' + (x.tiers.length ? x.tiers.map(function (t) { return fmt(i, t[0]) + (x.s < 0 ? '以下' : '以上') + '：' + t[1] + '点'; }).join('<br>') : '<span class="sub">準備中</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>' +
-    '<div class="sec"><div class="sech"><h2>何点になるか試す</h2><p>いまの設定での目安です。確定した点数ではありません。ここで店を変えても、自分の店は変わりません。</p></div><div class="card"><div class="fm">' + picker() + '<label>項目<select id="ci">' + r.items.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label><label><span id="cl" style="margin:0"></span><input id="cv" type="number" inputmode="decimal" step="any"></label></div><p id="co" aria-live="polite" style="margin-top:14px;font-size:17px"></p></div>' + SN + '</div>';
-  function c() {
-    var i = +$('ci').value, it = r.items[i], s = store($('pick').value), raw = $('cv').value;
-    $('cl').textContent = '月の実績（' + it.u + '）';
-    if (raw !== '' && (+raw < 0 || (it.u === '%' && +raw > 100))) { $('co').textContent = it.u === '%' ? '0から100の間で入れてください。' : '0以上の数字を入れてください。'; return; }
-    if (!s) { $('co').textContent = '店舗を選んでください。'; return; }
-    if (raw === '') { $('co').textContent = '平均は' + fmt(i, s.avg[i]) + '、過去最高は' + fmt(i, s.best[i]) + 'です。'; return; }
-    var v = +raw / (it.u === '%' ? 100 : 1), o = score(i, v, s.avg[i], s.best[i]);
-    $('co').innerHTML = '<b class="n" style="font-size:28px">' + o.t + '点</b>　基準達成 ' + (it.tiers.length ? o.b : '準備中') + '／成長 ' + (o.u === null ? '記録なし' : o.u + '（' + (o.g >= 0 ? '+' : '') + (o.g * 100).toFixed(1) + (it.mode === '伸び率' ? '%' : 'ポイント') + '）') + '／最高記録 ' + (o.r === null ? '記録なし' : o.r);
-  }
-  h.oninput = h.onchange = c; c();
-}
-function ruleSoon(h) {
-  var I = D.rules.items, both = ['紹介新規', '物販売上', '新規成約率', '新規回数券'], L = function (a) { return '<ul style="margin:6px 0 0;padding-left:1.2em">' + a.map(function (x) { return '<li>' + esc(x.n) + '</li>'; }).join('') + '</ul>'; }, B = I.filter(function (x) { return both.indexOf(x.n) >= 0; }), S = I.filter(function (x) { return both.indexOf(x.n) < 0; });
-  h.innerHTML = '<div class="sec">' + NOTE + '<div class="mini">' + chr('think') + '<div><h2 style="font-size:21px">比べる相手は、過去の自分たち</h2><p class="sub">1月から3月までの3か月間。店舗の規模や経験年数だけでは決まりません。</p></div></div>' +
-    '<div class="card"><table><tbody><tr><td style="white-space:nowrap"><b>基準達成</b></td><td>決められた基準に届いたか</td></tr><tr><td><b>成長率</b></td><td>過去の平均（' + esc(D.meta.base) + '）から、どれだけ伸びたか</td></tr><tr><td><b>最高記録</b></td><td>これまでの最高記録を超えたか</td></tr></tbody></table>' + (D.meta.note ? '<p class="sub">いま入っているのは' + esc(bspan()) + '。' + esc(bnote()) + '</p>' : '') + '</div></div>' +
-    '<div class="sec"><div class="sech"><h2>評価するのは9項目</h2></div><div class="two" style="row-gap:12px"><div class="card"><h3>店舗と個人の両方で見る</h3>' + L(B) + '</div><div class="card"><h3>店舗だけで見る</h3>' + L(S) + '</div></div></div>' +
-    '<div class="sec"><div class="card"><h3>' + (new Date() < new Date(2027, 0, 7) ? '配点は、1月6日の会議で決めます' : '配点は、最終調整中です') + '</h3><p>何点付くかは、決まりしだいこの画面でお知らせします。いま出ている数字は、点数ではありません。わからないことは相談箱から聞いてください。</p><button class="btn" data-go="ask">相談箱を開く</button></div>' + SN + '</div>'; go(h);
+  var pt = D.rules.open;
+  h.innerHTML = '<div class="sec">' + NOTE + '<div class="mini">' + chr('think') + '<div><h2 style="font-size:21px">比べる相手は、過去の自分たち</h2><p class="sub">1月から3月までの3か月間。店舗の規模や経験年数だけでは決まりません。</p></div></div></div>' + ruleHtml(pt) + calcHtml(picker()) +
+    '<div class="sec"><div class="card"><h3>シークレットポイントもあります！</h3><p>数字だけでなく、成果を出すための取り組みも見ています。</p>' + (pt ? '' : '<p class="sub">何点付くかは公表しません。</p>') + '<button class="btn" data-go="ask">わからないことは相談箱へ</button></div>' + SN + '</div>'; go(h); calcBind(h, pt);
 }
 function vNews(h) {
   V.nt = V.nt || 'n';
